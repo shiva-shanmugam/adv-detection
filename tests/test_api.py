@@ -1,0 +1,325 @@
+"""Exercise multipart validation, live state and real pipeline evaluation through FastAPI."""
+
+import json
+from pathlib import Path
+from threading import Event
+
+import pytest
+from fastapi.testclient import TestClient
+
+from adv_detection import uploads
+from adv_detection.api import create_app
+from adv_detection.model import DRAFT, EXTRACT
+from adv_detection.run import run
+
+EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
+ORIGIN = "http://127.0.0.1:8000"
+FILES = {
+    name: ("../../untrusted", (EXAMPLES / filename).read_bytes())
+    for name, filename in [
+        ("advisory", "brief.txt"),
+        ("training", "train.jsonl"),
+        ("held_out", "held-out.jsonl"),
+    ]
+}
+FACTS = json.dumps({"product": "Vault", "versions": ["2.0"], "expected_log_traces": ["Export"]})
+
+
+def term(field, *values):
+    return {"field": field, "operator": "equals", "values": values}
+
+
+FIRST = json.dumps(
+    {"title": "First", "terms": [term("Action", "Export"), term("Outcome", "Allowed")]}
+)
+SECOND = json.dumps(
+    {
+        "title": "Second",
+        "terms": [
+            term("Action", "Export", "BulkExport"),
+            term("Outcome", "Allowed"),
+            term("Approval", "Missing"),
+        ],
+    }
+)
+
+
+class FakeModel:
+    def __init__(self, *answers):
+        self.calls = []
+        self.answers = iter(answers)
+        self.closed = Event()
+        self.block = Event()
+        self.block.set()
+        self.entered = Event()
+
+    def complete(self, instruction, data):
+        self.calls.append((instruction, data))
+        self.entered.set()
+        assert self.block.wait(5)
+        return next(self.answers)
+
+    def close(self):
+        self.closed.set()
+
+
+@pytest.fixture
+def model():
+    return FakeModel(FACTS, FIRST, SECOND)
+
+
+@pytest.fixture
+def client(tmp_path, model):
+    gguf = tmp_path / "model.gguf"
+    gguf.touch()
+    app = create_app(root=tmp_path / "runs", model_path=gguf, factory=lambda path: model)
+    with TestClient(app, base_url=ORIGIN, headers={"x-adv-request": "1"}) as c:
+        yield c
+
+
+def start(client, files=FILES, tries=5):
+    response = client.post(f"/api/runs?tries={tries}", files=files)
+    assert response.status_code == 202, response.text
+    return "/api/runs/" + response.json()["id"]
+
+
+def finish(client, url):
+    response = client.get(url + "/progress")
+    assert response.headers["content-type"].startswith("text/event-stream")
+    snapshots = [
+        json.loads(line.removeprefix("data: ")) for line in response.text.splitlines() if line
+    ]
+    return snapshots[-1]
+
+
+def test_upload_preview_and_cleanup(client, tmp_path, model):
+    text = "<b>local data</b>"
+    response = client.post("/api/preview", files={**FILES, "advisory": ("any", text)})
+    assert response.json()["advisory"]["text"] == text
+    assert response.json()["training"]["malicious"] == 2
+    assert response.json()["held_out"]["count"] == 4
+    assert not list((tmp_path / "runs").iterdir())
+    assert not (tmp_path / "untrusted").exists()
+    assert not model.calls
+
+
+def test_api_preserves_isolation_and_matches_cli(client, tmp_path, model):
+    held = (
+        FILES["held_out"][1]
+        .replace(b'"Items"', b'"SecretHeldField"')
+        .replace(b'"h1"', b'"hidden-id"')
+    )
+    held = held.replace(b'"SecretHeldField":11', b'"SecretHeldField":"<strong>secret</strong>"')
+    url = start(client, {**FILES, "held_out": ("held", held)})
+    final = finish(client, url)
+    assert final["status"] == "complete"
+    assert [event["stage"] for event in final["events"]] == [
+        "extract",
+        "draft",
+        "test",
+        "scored",
+        "revise",
+        "test",
+        "scored",
+        "held_out",
+    ]
+    assert model.closed.is_set()
+    assert [task for task, _ in model.calls] == [EXTRACT, DRAFT, DRAFT]
+    for marker in ("SecretHeldField", "hidden-id", "<strong>secret</strong>"):
+        assert marker not in json.dumps(model.calls)
+        assert marker not in json.dumps(final)
+    assert set(model.calls[1][1]) == {"advisory", "training_fields"}
+    assert model.calls[2][1]["training_failures"]["missed_malicious"]["count"] == 1
+    info = client.get(url).json()
+    assert info["selected_attempt"] == 2
+    assert info["advisory"]["product"] == "Vault"
+    assert "+    Approval: Missing" in info["attempts"][1]["diff"]
+    assert info["attempts"][1]["compared_to"] == 1
+    run_dir = tmp_path / "runs" / info["id"]
+    assert not (run_dir / "advisory.txt").exists()
+    assert (run_dir / "held-out.jsonl").read_bytes() == held
+    assert not (tmp_path / "untrusted").exists()
+    download = client.get(url + "/rule")
+    assert download.content == (run_dir / "rule.yml").read_bytes()
+    assert "attachment" in download.headers["content-disposition"]
+    cli = run(
+        EXAMPLES / "train.jsonl",
+        run_dir / "held-out.jsonl",
+        manual=run_dir / "rule.yml",
+        output=tmp_path,
+    )
+    assert (cli / "held-out.json").read_bytes() == (run_dir / "held-out.json").read_bytes()
+    assert (cli / "attempt-01/training.json").read_bytes() == (
+        run_dir / "attempt-02/training.json"
+    ).read_bytes()
+    page = client.get(url + "/events?limit=2").json()
+    assert page["items"][0]["line"] == held.decode().splitlines()[0]
+    assert page["items"][0]["id"] == "hidden-id"
+    assert page["total"] == 4
+    assert page["counts"] == info["held_out"]
+    assert client.get(url + "/events?offset=2").json()["items"][0]["outcome"] == "benign_clear"
+    rows = client.get(url + "/events?attempt=1&outcome=flagged").json()["items"]
+    assert [r["id"] for r in rows] == ["t3"]
+    assert client.get("/api/runs").json()[0]["status"] == "complete"
+
+
+def test_concurrent_run_is_rejected(client, model):
+    model.block.clear()
+    url = start(client)
+    try:
+        assert model.entered.wait(2)
+        assert client.get("/api/status").json()["active"] == url.split("/")[-1]
+        assert client.get(url).json()["events"] == [{"stage": "extract"}]
+        assert client.post("/api/runs", files=FILES).status_code == 409
+        assert len(client.get("/api/runs").json()) == 1
+    finally:
+        model.block.set()
+    assert finish(client, url)["status"] == "complete"
+    assert client.get("/api/status").json()["active"] is None
+
+
+def test_rejected_rules_do_not_produce_scores(client, model):
+    model.answers = iter([FACTS, "invalid", "invalid"])
+    url = start(client, tries=2)
+    state = finish(client, url)
+    assert state["status"] == "failed"
+    assert state["error"] == "no valid candidate within the attempt limit"
+    info = client.get(url).json()
+    assert info["status"] == "failed" and info["failed_stage"] == "training"
+    assert all(a["error"] for a in info["attempts"])
+    assert info["held_out"] is None and info["rule"] is None
+    assert client.get(url + "/rule").status_code == 404
+    assert client.get(url + "/events").status_code == 404
+    assert client.get("/api/status").json()["active"] is None
+
+
+@pytest.mark.parametrize(
+    ("field", "payload", "status"),
+    [
+        ("training", b"bad line", 422),
+        ("held_out", FILES["training"][1], 422),
+        ("advisory", FILES["held_out"][1], 422),
+        ("advisory", b" " * 16385, 413),
+        ("advisory", b"\xff", 422),
+        ("training", b"", 422),
+    ],
+)
+def test_invalid_upload(client, tmp_path, model, field, payload, status):
+    for url in ["/api/preview", "/api/runs"]:
+        response = client.post(url, files={**FILES, field: ("any", payload)})
+        assert response.status_code == status
+        assert response.json()["detail"]["field"] == field
+    assert not model.calls and not list((tmp_path / "runs").iterdir())
+
+
+def test_request_limits_and_local_boundary(client, monkeypatch, model):
+    assert client.post("/api/runs?tries=6", files=FILES).status_code == 422
+    assert client.post("/api/runs", files={"training": FILES["training"]}).status_code == 422
+    assert client.get("/api/status", headers={"host": "outside.invalid"}).status_code == 403
+    assert client.post("/api/runs", headers={"origin": "null"}, files=FILES).status_code == 403
+    assert client.post("/api/runs", headers={"x-adv-request": ""}, files=FILES).status_code == 403
+    monkeypatch.setattr(uploads, "MAX_BODY", 100)
+    assert client.post("/api/preview", files=FILES).status_code == 413
+    assert (
+        client.post(
+            "/api/preview",
+            headers={"content-type": "multipart/form-data; boundary=A"},
+            content=iter([b"--A\r\n", b"a" * 120]),
+        ).status_code
+        == 413
+    )
+    assert not model.calls
+
+
+def test_legacy_run_and_incomplete_reports(client, tmp_path):
+    root = tmp_path / "runs"
+    folder = run(
+        EXAMPLES / "train.jsonl",
+        EXAMPLES / "held-out.jsonl",
+        manual=EXAMPLES / "baseline.yml",
+        output=root,
+    )
+    url = f"/api/runs/{folder.name}"
+    info = client.get(url).json()
+    assert info["mode"] == "manual" and not info["warnings"]
+    page = client.get(url + "/events").json()
+    assert not page["has_logs"]
+    assert [r["id"] for r in page["items"]] == ["h1", "h2", "h3", None]
+    assert all(r["line"] is None for r in page["items"])
+    (folder / "report.json").write_text("{")
+    assert client.get("/api/runs").json()[0]["status"] == "unreadable"
+    assert client.get(url).status_code == 422
+
+
+def test_no_symlink_artifacts(client, tmp_path):
+    root = tmp_path / "runs"
+    folder = root / "20261223T181259Z-aaaaaaaaaa"
+    folder.mkdir()
+    (folder / "rule.yml").symlink_to(EXAMPLES / "baseline.yml")
+    (root / "20261223T181259Z-bbbbbbbbbb").symlink_to(folder)
+    assert client.get(f"/api/runs/{folder.name}/rule").status_code == 404
+    assert client.get("/api/runs/20261223T181259Z-bbbbbbbbbb").status_code == 404
+    assert client.get("/api/runs/no-such-run").status_code == 404
+    assert len(client.get("/api/runs").json()) == 1
+
+
+def test_missing_model(client, tmp_path):
+    (tmp_path / "model.gguf").unlink()
+    assert not client.get("/api/status").json()["model_ready"]
+    assert client.post("/api/runs", files=FILES).status_code == 503
+    assert client.get("/api/runs").json() == []
+
+
+def test_worker_failure_is_saved_and_sanitized(tmp_path):
+    def unavailable(path):
+        raise RuntimeError("internal diagnostic for " + str(path))
+
+    root = tmp_path / "runs"
+    gguf = tmp_path / "model.gguf"
+    gguf.touch()
+    app = create_app(root=root, model_path=gguf, factory=unavailable)
+    with TestClient(app, base_url=ORIGIN, headers={"x-adv-request": "1"}) as c:
+        url = start(c)
+        state = finish(c, url)
+        assert state["status"] == "failed"
+        assert "internal diagnostic" not in state["error"]
+        data = c.get(url).json()
+        assert data["failed_stage"] == "model setup"
+        assert not data["held_out"]
+
+
+def test_interrupted_web_run_is_not_reported_as_active(client, tmp_path):
+    folder = tmp_path / "runs" / "20261223T181259Z-2222222222"
+    folder.mkdir()
+    (folder / "report.json").write_text(
+        json.dumps(
+            {
+                "status": "running",
+                "attempts": [],
+                "started": "2026-12-23T18:12:59Z",
+                "mode": "local LLM",
+            }
+        )
+    )
+    (folder / "progress.json").write_text(
+        json.dumps({"events": [{"stage": "extract"}], "status": "running", "tries": 5})
+    )
+    url = "/api/runs/" + folder.name
+    assert client.get("/api/runs").json()[0]["status"] == "interrupted"
+    assert finish(client, url)["status"] == "interrupted"
+    assert client.get("/api/status").json()["active"] is None
+
+
+def test_invalid_progress_does_not_hide_saved_results(client, tmp_path):
+    folder = run(
+        EXAMPLES / "train.jsonl",
+        EXAMPLES / "held-out.jsonl",
+        manual=EXAMPLES / "baseline.yml",
+        output=tmp_path / "runs",
+    )
+    (folder / "progress.json").write_text("{}")
+    url = f"/api/runs/{folder.name}"
+    data = client.get(url).json()
+    assert data["held_out"]["detected"] == 1
+    assert data["warnings"] == ["progress log unavailable"]
+    assert client.get(url + "/progress").status_code == 422

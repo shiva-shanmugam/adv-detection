@@ -1,14 +1,25 @@
 """Train-only candidate selection followed by one frozen held-out evaluation."""
 
 import json
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
 from .evaluator import RuleError, Score, Sigma, compile_rule, evaluate, load_rule
-from .inputs import Record, fields, load_records, read_text
+from .inputs import ADVISORY_LIMIT, Record, check_split, fields, load_records, read_text
 from .model import DRAFT, EXTRACT, Advisory, Draft, Model, parse_response
+
+
+def new_folder(output: Path) -> Path:
+    folder = output / (datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ-") + uuid4().hex[:10])
+    folder.mkdir(mode=0o700, parents=True)
+    return folder
+
+
+def ignore_progress(stage: str, **details) -> None:
+    pass
 
 
 def save(path: Path, data: dict):
@@ -60,6 +71,7 @@ def train(
     advisory: Advisory | None,
     manual: Path | None,
     tries: int,
+    progress: Callable[..., None] = ignore_progress,
 ) -> Candidate:
     available = fields(rows)
     prompt = {"training_fields": sorted(available)}
@@ -74,26 +86,31 @@ def train(
         if manual:
             rule = load_rule(manual)
         else:
+            progress("draft" if i == 1 else "revise", attempt=i)
             raw = model.complete(DRAFT, prompt.copy())
             try:
                 draft = parse_response(raw, Draft)
                 rule = draft.to_sigma()
             except (ValueError, RecursionError):
                 entry["error"] = "Invalid draft structure or unsupported values"
+                progress("rejected", **entry)
                 prompt["retry"] = "Return a valid selection in the specified JSON format."
                 continue
         (directory / "rule.yml").write_text(rule.yaml(), encoding="utf-8")
+        progress("test", attempt=i)
         try:
             compiled = compile_rule(rule, available)
         except RuleError as exc:
             if manual:
                 raise
             entry["error"] = str(exc)
+            progress("rejected", **entry)
             prompt["retry"] = str(exc)
             continue
         score = evaluate(compiled, rows)
         save(directory / "training.json", score.model_dump())
         entry["training"] = score.counts()
+        progress("scored", **entry)
         candidate = Candidate(i, rule, compiled, score)
         if best is None or candidate.rank() < best.rank():
             best = candidate
@@ -116,6 +133,8 @@ def run(
     manual: Path | None = None,
     output: Path = Path("runs"),
     tries: int = 5,
+    folder: Path | None = None,
+    progress: Callable[..., None] = ignore_progress,
 ) -> Path:
     if not 1 <= tries <= 5:
         raise ValueError("tries must be between 1 and 5")
@@ -126,8 +145,7 @@ def run(
         raise ValueError("manual evaluation cannot use a model or advisory")
 
     now = datetime.now(UTC)
-    folder = output / (now.strftime("%Y%m%dT%H%M%SZ-") + uuid4().hex[:10])
-    folder.mkdir(mode=0o700, parents=True)
+    folder = folder or new_folder(output)
     report = {
         "started": now.isoformat(),
         "mode": "manual" if manual else "local LLM",
@@ -141,12 +159,12 @@ def run(
             raise ValueError("held-out data requires a separate file")
         rows = load_records(training)
         test = load_records(held_out)
-        if {r.id for r in rows}.intersection(r.id for r in test):
-            raise ValueError("training and held-out IDs must be disjoint")
+        check_split(rows, test)
         extracted = None
         if advisory:
-            text = read_text(advisory, 16384)
+            text = read_text(advisory, ADVISORY_LIMIT)
             stage = "advisory extraction"
+            progress("extract")
             raw = model.complete(EXTRACT, {"advisory": text})
             try:
                 extracted = parse_response(raw, Advisory)
@@ -163,10 +181,12 @@ def run(
             advisory=extracted,
             manual=manual,
             tries=tries,
+            progress=progress,
         )
         report.update(selected_attempt=best.attempt, training=best.score.counts())
         (folder / "rule.yml").write_text(best.rule.yaml(), encoding="utf-8")
         stage = "held-out evaluation"
+        progress("held_out", attempt=best.attempt)
         score = evaluate(best.compiled, test)
         save(folder / "held-out.json", score.model_dump())
         report.update(status="complete", held_out=score.counts())

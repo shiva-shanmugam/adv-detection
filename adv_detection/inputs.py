@@ -6,6 +6,9 @@ from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+ADVISORY_LIMIT = 16 * 1024
+LOG_LIMIT = 32 * 1024**2
+
 
 class StrictModel(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, allow_inf_nan=False)
@@ -53,11 +56,16 @@ def fields(records: list[Record]) -> set[str]:
     return {key for record in records for key in record.event}
 
 
+def check_split(training: list[Record], held_out: list[Record]) -> None:
+    if {r.id for r in training}.intersection(r.id for r in held_out):
+        raise ValueError("training and held-out IDs must be disjoint")
+
+
 def load_records(path: Path) -> list[Record]:
     records = []
     ids = set()
     spelling = {}
-    for n, line in enumerate(read_text(path, 32 * 1024**2).split("\n"), 1):
+    for n, line in enumerate(read_text(path, LOG_LIMIT).split("\n"), 1):
         if not line.strip():
             continue
         if len(line) > 65536 or len(records) >= 100000:

@@ -13,12 +13,14 @@ dependencies = [
   "pysigma==2.5.0",
   "pysigma-backend-sqlite==2.3.0",
   "Zircolite @ https://codeload.github.com/wagga40/Zircolite/zip/refs/tags/v4.11.0#sha256=d3b4c2758b175a34e26b3fb6adf05a711e651f967fb6a1962e8cc30a8da7ebf7",
-  "streamlit>=1.55,<2",
+  "fastapi>=0.168,<1",
+  "uvicorn>=0.34,<1",
+  "python-multipart>=0.0.26,<1",
 ]
 
 [project.optional-dependencies]
 llm = ["llama-cpp-python==0.3.38"]
-dev = ["pytest>=8", "ruff>=0.14"]
+dev = ["pytest>=8", "ruff>=0.14", "httpx2>=2,<3"]
 
 [project.scripts]
 adv-detection = "adv_detection.__main__:main"

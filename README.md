@@ -4,17 +4,39 @@ Draft and test a single-event Sigma rule against previously recorded JSONL. The 
 
 ## Setup
 
-Use Python 3.12 and a C/C++ toolchain for the native dependencies. Run commands from the repository root. Installation downloads packages, including a pinned, hash-checked Zircolite release. Evaluation and drafting work offline after setup.
+Use Python 3.12, a C/C++ toolchain for the native dependencies and Node.js 22.12 or newer with npm for the web app. Run commands from the repository root. Installation downloads packages, including a pinned, hash-checked Zircolite release. Evaluation and drafting work offline after setup.
 
 ```sh
 python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install -e '.[dev,llm]'
+npm --prefix frontend ci
 ```
 
-For just the evaluator, viewer and tests, install `'.[dev]'` instead. To use the existing environment in this workspace, start with `source .venv/bin/activate`.
+For evaluation, history and tests without local inference, install `'.[dev]'` instead. The CLI works without Node.js.
 
-## 1. Check the hand-written rule
+## Start the web app
+
+For drafting, point `ADV_MODEL` to a trusted local ChatML GGUF file before launch, or put the file or a symlink to it at `model.gguf` in the project root. The browser cannot set the model path.
+
+```sh
+./start.sh
+```
+
+Open [adv-detection](http://127.0.0.1:8000). The launcher type-checks and builds React with Vite, then starts a single FastAPI process serving both the page and API on `127.0.0.1:8000`. The app loads IBM Plex Mono locally. The web worker accepts one run at a time. Stop the server with Ctrl+C.
+
+- **New run** — Try `examples/brief.txt`, `examples/train.jsonl` and `examples/held-out.jsonl`. Review the previews and validation checks, choose up to five attempts, then start. Preview files are temporary.
+- **Live run** — Progress comes from the pipeline via server-sent events. Closing the tab leaves the worker running. Return through history to reconnect. An interrupted web run has no active worker and cannot resume after a server restart.
+- **Run detail** — Inspect event outcomes with the mouse or the left and right arrow keys, filter by outcome, switch training attempts, review extracted facts and rule changes, and download the selected YAML. Each `#` represents a detection, `!` a miss, `x` a false positive and `.` an ignored benign event.
+- **History** — Browse saved web and CLI runs, including failed runs. Trend bars show held-out detections divided by malicious events. Training errors count misses plus false positives. Unavailable scores stay blank or show `--`.
+
+**Local retention.** Web runs keep both uploaded JSONL files inside the private run directory, including on evaluation failure. The worker removes its advisory text copy when it exits normally or handles a failure. An abrupt shutdown may leave temporary files. Existing CLI runs contain outcome IDs and a benign count only. Their original lines and unrecorded benign IDs are unavailable. The viewer never attempts to reconstruct them.
+
+The app is intended for a trusted, single-user computer. Other processes on that computer may access the loopback API. Keep `runs/` private. Use `ADV_RUNS` to select the directory at launch. Keep any custom directory outside public or version-controlled paths. The app rejects cross-origin browser requests, uses fixed filenames, limits the multipart body and each input, and displays uploaded text as plain text. The browser has no URL or command input.
+
+## CLI
+
+### 1. Check the hand-written rule
 
 ```sh
 python -m adv_detection evaluate \
@@ -24,7 +46,7 @@ python -m adv_detection evaluate \
 
 The fictional example should detect `h1`, miss `h2`, and flag benign event `h3`. The remaining benign event is clear. Each labelled row counts once, even when multiple rows describe the same incident.
 
-## 2. Draft and revise
+### 2. Draft and revise
 
 Choose a trusted local ChatML instruction model. The example was tested with Qwen2.5-Coder 14B. Set `MODEL` to the GGUF file itself. A local Ollama model blob in GGUF format works directly, with the service stopped.
 
@@ -44,15 +66,9 @@ The short notice in `examples/brief.txt` leaves room for revision. The more deta
 4. Revise from the previous draft and training errors only. Feedback includes counts and up to four examples per error type, capped at 1,800 serialized characters per type and 160 characters per string. Invalid drafts receive format or validation feedback. Stop on zero training errors or after the requested 1–5 attempts, including the initial draft and rejected attempts. Extraction is a separate call.
 5. Minimize missed malicious events plus flagged benign events. Ties favor fewer misses, then the earlier attempt. Freeze the winner and score it once on held-out events. No held-out fields, events, metrics, or IDs enter model messages. If every attempt fails validation, the run fails without scoring held-out events.
 
-## 3. Inspect the run
+## Saved runs
 
-```sh
-streamlit run viewer.py
-```
-
-Open [the local viewer](http://127.0.0.1:8501). The project configuration binds Streamlit to loopback and disables usage statistics. Choose a run, inspect training attempts and held-out IDs, or download the selected YAML. The viewer reads saved files only.
-
-Each run gets a private timestamped folder under `runs/`. Use `--output path` on either CLI command and `ADV_RUNS=path streamlit run viewer.py` to change the root.
+Each run gets a timestamped folder under `runs/`. Use `--output path` on either CLI command and `ADV_RUNS=path ./start.sh` to browse the same root.
 
 | File | Contents |
 | --- | --- |
@@ -62,8 +78,10 @@ Each run gets a private timestamped folder under `runs/`. Use `--output path` on
 | `attempt-NN/training.json` | Detected, missed and flagged IDs and clear benign count for a scored candidate |
 | `rule.yml` | Frozen selected rule |
 | `held-out.json` | Final held-out IDs and clear benign count |
+| `progress.json` | Web runs only. Stage history and worker status |
+| `training.jsonl`, `held-out.jsonl` | Web runs only. Original uploaded logs for event inspection |
 
-Treat run folders as sensitive. Rules and extracted traces can contain input values. Raw logs, full prompts and raw model responses are not copied into reports.
+Rules and extracted traces can contain input values. The app does not save full prompts or raw model responses.
 
 ## Input contract
 
@@ -91,6 +109,8 @@ Advisories, log text and model outputs are untrusted. The model gets JSON data s
 python -m pytest -q
 ruff check .
 ruff format --check .
+npm --prefix frontend test
+npm --prefix frontend run build
 ```
 
-The tests use real pySigma and Zircolite, scripted model replies for deterministic revision and isolation checks, and Streamlit's in-process page test harness. They need no model weights.
+The Python tests run real pySigma and Zircolite with scripted model replies. They check CLI and API parity, held-out isolation, uploads, concurrency, failures and legacy results. The React tests use Vitest and jsdom for motion preferences, keyboard navigation, literal text rendering and missing results. The tests need no model weights.

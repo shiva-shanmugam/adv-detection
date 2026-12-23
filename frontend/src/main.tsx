@@ -1,0 +1,80 @@
+import { useEffect, useState } from "react"
+import { createRoot } from "react-dom/client"
+import "@fontsource/ibm-plex-mono/latin-400.css"
+import "@fontsource/ibm-plex-mono/latin-600.css"
+import "./styles.css"
+import { type Status, useApi } from "./api"
+import { ErrorLine, short } from "./common"
+import { NewRun } from "./NewRun"
+import { LiveRun } from "./LiveRun"
+import { History } from "./History"
+import { RunDetail } from "./RunDetail"
+
+function App() {
+  const [hash, setHash] = useState(location.hash)
+  const { value: status, error, refresh } = useApi<Status>("/status", 3500)
+  const route = hash.match(/^#\/runs\/(\d{8}T\d{6}Z-[0-9a-f]{10})(\/live)?$/)
+  const isHome = hash === "#/" || !hash
+  useEffect(() => {
+    function navigate() {
+      setHash(location.hash)
+      refresh()
+    }
+    window.addEventListener("hashchange", navigate)
+    return () => window.removeEventListener("hashchange", navigate)
+  }, [])
+  useEffect(() => {
+    document.querySelector("main")?.focus({ preventScroll: true })
+    window.scrollTo(0, 0)
+    document.title =
+      (isHome ? "new run" : route?.[2] ? "live run" : route ? "run detail" : "history") +
+      " / adv-detection"
+  }, [hash])
+  return (
+    <div className="shell">
+      <header>
+        <a className="brand" href="#/">
+          <span aria-hidden="true">///</span> adv-detection
+        </a>
+        <nav aria-label="main">
+          <a href="#/" aria-current={isHome ? "page" : undefined}>
+            new run
+          </a>
+          <a href="#/history" aria-current={hash === "#/history" ? "page" : undefined}>
+            history
+          </a>
+        </nav>
+      </header>
+      <main tabIndex={-1} key={hash}>
+        {error && <ErrorLine>local api unavailable / {error}</ErrorLine>}
+        {status?.active && !route?.[2] && (
+          <a className="busy" href={"#/runs/" + status.active + "/live"}>
+            [@] running / {short(status.active)} <span>[ open ]</span>
+          </a>
+        )}
+        {isHome ? (
+          <NewRun status={status} />
+        ) : hash === "#/history" ? (
+          <History active={status?.active} />
+        ) : route ? (
+          route[2] ? (
+            <LiveRun id={route[1]} />
+          ) : (
+            <RunDetail id={route[1]} active={status?.active} />
+          )
+        ) : (
+          <ErrorLine>page not found</ErrorLine>
+        )}
+      </main>
+      <footer>
+        <span>{location.host}</span>
+        <span>
+          local model / {status ? (status.model_ready ? "configured" : "unavailable") : "--"}
+        </span>
+        <span>worker / {status ? (status.active ? "busy" : "idle") : "--"}</span>
+      </footer>
+    </div>
+  )
+}
+
+createRoot(document.getElementById("root")!).render(<App />)
