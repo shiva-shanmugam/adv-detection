@@ -2,6 +2,8 @@
 
 Draft and test a single-event Sigma rule against previously recorded JSONL. The evaluator uses pySigma and Zircolite in Python. Drafting uses a local ChatML GGUF file through llama.cpp. No model server, external inference API, log collection, or traffic generation is involved.
 
+[Setup](#setup) · [Start the web app](#start-the-web-app) · [Screenshots](#screenshots) · [CLI](#cli) · [Input format](#input-contract)
+
 ## Setup
 
 Use Python 3.12, a C/C++ toolchain for the native dependencies and Node.js 22.12 or newer with npm for the web app. Run commands from the repository root. Installation downloads packages, including a pinned, hash-checked Zircolite release. Evaluation and drafting work offline after setup.
@@ -25,14 +27,37 @@ For drafting, point `ADV_MODEL` to a trusted local ChatML GGUF file before launc
 
 Open [adv-detection](http://127.0.0.1:8000). The launcher type-checks and builds React with Vite, then starts a single FastAPI process serving both the page and API on `127.0.0.1:8000`. The app loads IBM Plex Mono locally. The web worker accepts one run at a time. Stop the server with Ctrl+C.
 
-- **New run** — Try `examples/brief.txt`, `examples/train.jsonl` and `examples/held-out.jsonl`. Review the previews and validation checks, choose up to five attempts, then start. Preview files are temporary.
-- **Live run** — Progress comes from the pipeline via server-sent events. Closing the tab leaves the worker running. Return through history to reconnect. An interrupted web run has no active worker and cannot resume after a server restart.
-- **Run detail** — Inspect event outcomes with the mouse or the left and right arrow keys, filter by outcome, switch training attempts, review extracted facts and rule changes, and download the selected YAML. Each `#` represents a detection, `!` a miss, `x` a false positive and `.` an ignored benign event.
-- **History** — Browse saved web and CLI runs, including failed runs. Trend bars show held-out detections divided by malicious events. Training errors count misses plus false positives. Unavailable scores stay blank or show `--`.
-
 **Local retention.** Web runs keep both uploaded JSONL files inside the private run directory, including on evaluation failure. The worker removes its advisory text copy when it exits normally or handles a failure. An abrupt shutdown may leave temporary files. Existing CLI runs contain outcome IDs and a benign count only. Their original lines and unrecorded benign IDs are unavailable. The viewer never attempts to reconstruct them.
 
 The app is intended for a trusted, single-user computer. Other processes on that computer may access the loopback API. Keep `runs/` private. Use `ADV_RUNS` to select the directory at launch. Keep any custom directory outside public or version-controlled paths. The app rejects cross-origin browser requests, uses fixed filenames, limits the multipart body and each input, and displays uploaded text as plain text. The browser has no URL or command input.
+
+## Screenshots
+
+These screenshots follow a local run with the fictional Orchard Vault [advisory](examples/brief.txt), [training logs](examples/train.jsonl) and [held-out logs](examples/held-out.jsonl).
+
+### New run
+
+Preview the files, check that the event IDs are disjoint and choose up to five attempts. Preview files are temporary.
+
+![New run with the three example files validated and the Orchard Vault advisory open in the preview](docs/screenshots/new-run.png)
+
+### Live run
+
+The first draft missed two malicious training events and flagged one benign event. The model used those failures to revise the rule. You can close the tab and reconnect through history while the worker is running.
+
+![Live run showing the revision stage and three training errors on the first attempt](docs/screenshots/live-run.png)
+
+### Run detail
+
+The second rule detected both held-out malicious events and flagged neither benign event. Select a character or use the arrow keys to inspect a log line. The diff shows which conditions changed.
+
+![Run detail with held-out scores, the selected bulk export event and the Sigma diff between attempts one and two](docs/screenshots/run-detail.png)
+
+### History
+
+Compare held-out detection rates across saved runs and follow each run’s training errors from attempt to attempt. Failed and interrupted runs stay visible. A server restart cannot resume an interrupted run.
+
+![History comparing the hand-written baseline with local model runs on the example data](docs/screenshots/history.png)
 
 ## CLI
 
