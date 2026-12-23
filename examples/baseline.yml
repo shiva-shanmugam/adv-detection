@@ -1,0 +1,11 @@
+title: Allowed Vault Export
+status: experimental
+logsource:
+    category: application
+detection:
+    selection:
+        Component: Vault
+        Action: Export
+        Outcome: Allowed
+    condition: selection
+level: medium

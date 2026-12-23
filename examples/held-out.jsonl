@@ -1,0 +1,4 @@
+{"id":"h1","label":"malicious","event":{"Component":"Vault","Action":"Export","Outcome":"Allowed","Approval":"Missing","Items":11}}
+{"id":"h2","label":"malicious","event":{"Component":"Vault","Action":"BulkExport","Outcome":"Allowed","Approval":"Missing","Items":40}}
+{"id":"h3","label":"benign","event":{"Component":"Vault","Action":"Export","Outcome":"Allowed","Approval":"Granted","Items":1}}
+{"id":"h4","label":"benign","event":{"Component":"Vault","Action":"Read","Outcome":"Allowed","Approval":"Missing","Items":3}}

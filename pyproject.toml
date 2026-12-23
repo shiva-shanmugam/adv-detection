@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=78"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "adv-detection"
+version = "0.1.0"
+description = "Offline Sigma drafting and evaluation on labelled JSONL"
+requires-python = ">=3.12,<3.15"
+dependencies = [
+  "pydantic>=2.10,<3",
+  "PyYAML>=6,<7",
+  "pysigma==2.5.0",
+  "pysigma-backend-sqlite==2.3.0",
+  "Zircolite @ https://codeload.github.com/wagga40/Zircolite/zip/refs/tags/v4.11.0#sha256=d3b4c2758b175a34e26b3fb6adf05a711e651f967fb6a1962e8cc30a8da7ebf7",
+  "streamlit>=1.55,<2",
+]
+
+[project.optional-dependencies]
+llm = ["llama-cpp-python==0.3.38"]
+dev = ["pytest>=8", "ruff>=0.14"]
+
+[project.scripts]
+adv-detection = "adv_detection.__main__:main"
+
+[tool.setuptools]
+packages = ["adv_detection"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "UP", "B", "BLE"]

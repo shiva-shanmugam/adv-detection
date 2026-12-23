@@ -1,0 +1,78 @@
+"""Local input boundary. Labels and source IDs never become Sigma fields."""
+
+import json
+from pathlib import Path
+from typing import Annotated, Literal, Self
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+
+class StrictModel(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, allow_inf_nan=False)
+
+
+FieldName = Annotated[str, Field(pattern=r"^[a-zA-Z_][a-zA-Z0-9_]{0,63}$")]
+Integer = Annotated[int, Field(ge=-(2**63), lt=2**63)]
+Text = Annotated[str, Field(max_length=16384, pattern=r"^[^\x00]*$")]
+RESERVED = {"row_id", "rowid", "_rowid_", "oid", "_sigma_fulltext", "label", "id", "split"}
+
+
+class Record(StrictModel):
+    id: str = Field(pattern=r"^[a-zA-Z0-9_.:@-]{1,128}$")
+    label: Literal["malicious", "benign"]
+    event: dict[FieldName, Text | Integer | bool | None] = Field(min_length=1, max_length=128)
+
+    @model_validator(mode="after")
+    def check_fields(self) -> Self:
+        if RESERVED.intersection(k.lower() for k in self.event):
+            raise ValueError("reserved metadata field")
+        return self
+
+
+def unique_keys(pairs):
+    data = dict(pairs)
+    if len(pairs) != len(data):
+        raise ValueError("duplicate key")
+    return data
+
+
+def read_text(path: Path, limit: int) -> str:
+    if not path.is_file():
+        raise ValueError("expected a local regular file")
+    with path.open("rb") as f:
+        raw = f.read(limit + 1)
+    if len(raw) > limit:
+        raise ValueError(f"input exceeds {limit} bytes")
+    text = raw.decode("utf-8-sig")
+    if not text.strip() or "\0" in text:
+        raise ValueError("expected nonempty UTF-8 text without NUL")
+    return text
+
+
+def fields(records: list[Record]) -> set[str]:
+    return {key for record in records for key in record.event}
+
+
+def load_records(path: Path) -> list[Record]:
+    records = []
+    ids = set()
+    spelling = {}
+    for n, line in enumerate(read_text(path, 32 * 1024**2).split("\n"), 1):
+        if not line.strip():
+            continue
+        if len(line) > 65536 or len(records) >= 100000:
+            raise ValueError("log line or record limit exceeded")
+        try:
+            record = Record.model_validate(json.loads(line, object_pairs_hook=unique_keys))
+        except (ValueError, RecursionError):
+            raise ValueError(f"invalid JSONL record at line {n}") from None
+        if record.id in ids:
+            raise ValueError(f"duplicate record ID at line {n}")
+        ids.add(record.id)
+        for key in record.event:
+            if spelling.setdefault(key.lower(), key) != key or len(spelling) > 256:
+                raise ValueError("inconsistent field casing or too many fields")
+        records.append(record)
+    if not records:
+        raise ValueError("empty dataset")
+    return records

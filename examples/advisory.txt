@@ -1,0 +1,5 @@
+Orchard Vault audit notice (fictional)
+Orchard Vault versions 2.0 through 2.3 may allow an export without approval.
+The application audit log records Component "Vault", Action "Export" or
+"BulkExport", Outcome "Allowed" and Approval "Missing" in this case.
+Denied requests, ordinary reads and exports with approval granted are expected.
