@@ -354,3 +354,62 @@ def test_invalid_progress_does_not_hide_saved_results(client, tmp_path):
     assert data["held_out"]["detected"] == 1
     assert data["warnings"] == ["progress log unavailable"]
     assert client.get(url + "/progress").status_code == 422
+
+
+def test_review_scope_persistence_and_isolation(client, tmp_path, model):
+    url = start(client, tries=1)
+    finish(client, url)
+    folder = tmp_path / "runs" / url.split("/")[-1]
+    originals = {p: p.read_bytes() for p in folder.rglob("*") if p.is_file()}
+    calls = json.dumps(model.calls)
+    endpoint = url + "/reviews"
+    note = "<b>approved audit</b> FIN-101"
+    body = {"event_id": "h3", "previous": None, "decision": {"status": "exception", "note": note}}
+    saved = client.post(endpoint, json=body)
+    assert saved.status_code == 200
+    assert client.post(endpoint, json=body).status_code == 409
+    page = client.get(url + "/events?outcome=flagged").json()
+    assert page["items"][0]["review"] == saved.json()
+    assert page["reviewed"] == page["exceptions"] == 1
+    assert client.get(url + "/events?attempt=1").json()["reviewed"] == 0
+    assert client.post(endpoint + "?attempt=1", json=body).status_code == 422
+    assert client.post(endpoint + "?attempt=1", json={**body, "event_id": "t3"}).is_success
+    body["previous"] = saved.json()["updated"]
+    body["decision"] = {"status": "investigating", "note": "pending verification"}
+    changed = client.post(endpoint, json=body).json()
+    assert changed["status"] == "investigating"
+    assert client.get(url + "/events").json()["reviewed"] == 0
+    assert client.post(
+        endpoint, json={"event_id": "h3", "previous": changed["updated"], "decision": None}
+    ).is_success
+    assert client.get(url + "/events?outcome=flagged").json()["items"][0]["review"] is None
+    assert client.get(url + "/events?attempt=1").json()["exceptions"] == 1
+    assert json.dumps(model.calls) == calls and note not in calls
+    assert all(p.read_bytes() == content for p, content in originals.items())
+
+
+def test_review_rejects_invalid_inputs_and_preserves_corrupt_files(client, tmp_path):
+    url = start(client, tries=1)
+    finish(client, url)
+    endpoint = url + "/reviews"
+    body = {"event_id": "h3", "previous": None, "decision": {"status": "confirmed", "note": ""}}
+    for event_id in ("h1", "h2", "h4", "../../elsewhere", "unknown"):
+        assert client.post(endpoint, json={**body, "event_id": event_id}).status_code == 422
+    for decision in [
+        {"status": "exception", "note": "  "},
+        {"status": "confirmed", "note": "x" * 1001},
+        {"status": "invalid", "note": ""},
+    ]:
+        assert client.post(endpoint, json={**body, "decision": decision}).status_code == 422
+    assert client.post(endpoint, json=body, headers={"x-adv-request": "0"}).status_code == 403
+    assert client.post(endpoint, json={"data": "x" * 8192}).status_code == 413
+    assert client.post(endpoint, content="wrong").status_code == 415
+    path = tmp_path / "runs" / url.split("/")[-1] / "reviews.json"
+    path.write_text("broken")
+    assert client.post(endpoint, json=body).status_code == 422
+    assert path.read_text() == "broken"
+    assert client.get(url + "/events").json()["review_error"]
+    path.unlink()
+    path.symlink_to(path.parent / "report.json")
+    assert client.post(endpoint, json=body).status_code == 422
+    assert path.is_symlink()

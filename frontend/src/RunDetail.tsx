@@ -1,5 +1,6 @@
 import { useState, type KeyboardEvent } from "react"
 import { useApi, type Detail, type LogPage, type Outcome } from "./api"
+import { AnalystReview, statusLabels } from "./AnalystReview"
 import { Attempts, ErrorLine, Heading, Loading, Metrics, num, time } from "./common"
 
 const symbols: Record<Outcome, string> = {
@@ -98,7 +99,11 @@ function Events({ detail }: { detail: Detail }) {
   const params = new URLSearchParams({ offset: String(offset), limit: String(pageSize) })
   if (split) params.set("attempt", String(split))
   if (filter) params.set("outcome", filter)
-  const { value: page, error } = useApi<LogPage>("/runs/" + detail.id + "/events?" + params)
+  const {
+    value: page,
+    error,
+    refresh,
+  } = useApi<LogPage>("/runs/" + detail.id + "/events?" + params)
   const selected = page?.items[index]
   function navigate(offset: number) {
     setOffset(offset)
@@ -170,6 +175,28 @@ function Events({ detail }: { detail: Detail }) {
               </button>
             ))}
           </div>
+          {page.review_error ? (
+            <ErrorLine>{page.review_error}</ErrorLine>
+          ) : (
+            page.reviewed !== undefined && (
+              <div className="review-progress flex-line">
+                <span>
+                  {page.reviewed}/{page.counts.flagged} false positives reviewed / business
+                  exceptions {page.exceptions}
+                </span>
+                {filter !== "flagged" && (
+                  <button
+                    onClick={() => {
+                      setFilter("flagged")
+                      navigate(0)
+                    }}
+                  >
+                    [ review false positives ]
+                  </button>
+                )}
+              </div>
+            )
+          )}
           {page.items.length ? (
             <div
               className="event-list"
@@ -183,7 +210,13 @@ function Events({ detail }: { detail: Detail }) {
                   tabIndex={index === i ? 0 : -1}
                   aria-pressed={index === i}
                   className={row.outcome === "benign_clear" ? "" : "attention"}
-                  aria-label={(row.id ?? "event " + (offset + i + 1)) + " / " + names[row.outcome]}
+                  aria-label={
+                    (row.id ?? "event " + (offset + i + 1)) +
+                    " / " +
+                    names[row.outcome] +
+                    (row.review ? " / " + statusLabels[row.review.status] : "")
+                  }
+                  title={row.review ? statusLabels[row.review.status] : undefined}
                   onClick={() => setIndex(i)}
                 >
                   {symbols[row.outcome]}
@@ -223,6 +256,16 @@ function Events({ detail }: { detail: Detail }) {
               <Explanation page={page} row={selected} split={split} />
               {selected.line && <pre className="plain">{selected.line}</pre>}
             </div>
+          )}
+          {selected?.outcome === "flagged" && selected.id && page.reviewed !== undefined && (
+            <AnalystReview
+              key={[split, selected.id, selected.review?.updated].join("/")}
+              run={detail.id}
+              attempt={split}
+              event={selected.id}
+              saved={selected.review}
+              onSave={refresh}
+            />
           )}
         </>
       ) : (

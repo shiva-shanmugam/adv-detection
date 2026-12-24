@@ -252,3 +252,47 @@ it("explains each saved outcome, escapes field values and identifies missing fie
   expect(explanation()).toContain(sample)
   expect(container.querySelector("strong")).toBeNull()
 })
+
+it("shows saved notes as text and keeps failed review edits on the correct training event", async () => {
+  const requests: { url: string; body: string }[] = []
+  const training = { ...scores, flagged: 1 }
+  const review = { status: "investigating", note: sample, updated: "2026-12-23T18:00:00Z" }
+  vi.stubGlobal("fetch", (url: string, options: RequestInit) => {
+    if (options.method === "POST") {
+      requests.push({ url, body: String(options.body) })
+      return Promise.resolve({
+        ok: false,
+        json: async () => ({ detail: "review changed elsewhere" }),
+      })
+    }
+    return url.includes("/events")
+      ? read({
+          items: [
+            { id: "t3", outcome: "flagged", review, line: "original" },
+            { id: "t4", outcome: "detected", line: "next" },
+          ],
+          reviewed: 0,
+          exceptions: 0,
+          total: 2,
+          has_logs: true,
+          counts: training,
+        })
+      : read({ id: "fixture", status: "failed", attempts: [{ attempt: 1, training }], warnings: [] })
+  })
+  await act(async () => root.render(<RunDetail id="fixture" />))
+  expect(container.querySelector(".review-note")?.textContent).toBe(sample)
+  expect(container.querySelector("strong")).toBeNull()
+  act(() => container.querySelector<HTMLButtonElement>(".review-actions button")!.click())
+  act(() => container.querySelectorAll<HTMLInputElement>(".review input")[2].click())
+  await act(async () => container.querySelector<HTMLButtonElement>(".review .outline")!.click())
+  expect(requests[0].url).toBe("/api/runs/fixture/reviews?attempt=1")
+  expect(JSON.parse(requests[0].body)).toEqual({
+    event_id: "t3",
+    previous: review.updated,
+    decision: { status: "exception", note: sample },
+  })
+  expect(container.querySelector(".review textarea")).toBeTruthy()
+  expect(container.textContent).toContain("review changed elsewhere")
+  act(() => container.querySelectorAll<HTMLButtonElement>(".event-list button")[1].click())
+  expect(container.querySelector(".review")).toBeNull()
+})

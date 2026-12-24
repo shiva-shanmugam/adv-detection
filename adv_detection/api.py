@@ -15,9 +15,11 @@ from typing import Literal
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.concurrency import run_in_threadpool
 
 from .history import RUN_ID, Progress, artifact, details, directory, event_page, summary
 from .model import LocalModel
+from .reviews import Change, attach_reviews, update_review
 from .run import new_folder, run, save
 from .uploads import FILES, receive_files
 
@@ -228,7 +230,26 @@ def create_app(*, root: Path | None = None, model_path: Path | None = None, fact
         limit: int = Query(96, ge=1, le=128),
         outcome: Literal["detected", "missed", "flagged", "benign_clear"] | None = None,
     ):
-        return event_page(directory(root, run_id), attempt, offset, limit, outcome)
+        folder = directory(root, run_id)
+        page = event_page(folder, attempt, offset, limit, outcome)
+        attach_reviews(folder, attempt, page)
+        return page
+
+    @app.post("/api/runs/{run_id}/reviews")
+    async def review(run_id: str, request: Request, attempt: int | None = Query(None, ge=1, le=5)):
+        folder = directory(root, run_id)
+        if request.headers.get("content-type", "").split(";")[0] != "application/json":
+            raise HTTPException(415, "expected a JSON review")
+        body = bytearray()
+        async for chunk in request.stream():
+            if len(body) + len(chunk) > 8192:
+                raise HTTPException(413, "review exceeds 8 KiB")
+            body.extend(chunk)
+        try:
+            change = Change.model_validate_json(body)
+        except ValueError:
+            raise HTTPException(422, "invalid review or note longer than 1000 characters") from None
+        return await run_in_threadpool(update_review, folder, attempt, change)
 
     @app.get("/api/runs/{run_id}/rule")
     def download(run_id: str):

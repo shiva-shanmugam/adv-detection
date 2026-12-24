@@ -57,6 +57,20 @@ The inspector shows the labelled outcome and each condition with `[pass]` or `[f
 
 The API checks each condition separately with pySigma and Zircolite on the requested page of saved logs. This local diagnostic step never calls the model, changes scores or revises the rule. If the checks contradict the saved outcome, the viewer reports the discrepancy and keeps the recorded outcome. Missing logs or rules limit what the inspector can show. Very large integer literals can round during compilation, so the inspector warns when a rule integer loses precision in floating-point conversion.
 
+## Review false positives
+
+In **Run detail**, choose **held-out** or a training attempt. Select **review false positives** and pick an `x`. Below the original log, choose an analyst decision and select **save review**.
+
+| Decision | When to use it | Counts as reviewed |
+| --- | --- | --- |
+| Investigating | You still need evidence or approval. | No |
+| Confirmed false positive | You verified that the alert was benign. | Yes |
+| Business exception | You verified an approved exception. Include the reason and, if available, a ticket reference. | Yes |
+
+The progress count covers the selected split or training attempt, including other event pages. You can edit a saved review or clear it with confirmation. Save before switching events. A stale update is rejected if another tab has changed the review.
+
+Reviews are private local annotations. The app stores the latest decision, note (up to 1,000 characters) and UTC timestamp by event ID in `reviews.json` beside the corresponding scores. Held-out reviews live at the run root and training reviews in the relevant attempt directory. Reviews never enter model prompts, modify labels or scores, or suppress alerts in future runs. Keep the run directory private.
+
 ## Screenshots
 
 These screenshots follow a local run with the fictional Orchard Vault [advisory](examples/brief.txt), [training logs](examples/train.jsonl) and [held-out logs](examples/held-out.jsonl).

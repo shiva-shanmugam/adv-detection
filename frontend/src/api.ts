@@ -29,13 +29,23 @@ export type Detail = Summary & {
   warnings: string[]
   events?: Step[]
 }
+export type Review = {
+  status: "investigating" | "confirmed" | "exception"
+  note: string
+  updated: string
+}
+
 export type LogPage = {
+  reviewed?: number
+  exceptions?: number
+  review_error?: string
   conditions?: { field: string; operator: string; expected: string[]; precision_warning: boolean }[]
   explanation_error?: string
   items: {
     id: string | null
     outcome: Outcome
     line: string | null
+    review?: Review | null
     trace?: { passed: boolean; actual: string | null }[]
     explanation_error?: string
   }[]
@@ -59,12 +69,21 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T>(path: string, data?: FormData, signal?: AbortSignal): Promise<T> {
+export async function api<T>(
+  path: string,
+  data?: FormData | string,
+  signal?: AbortSignal,
+): Promise<T> {
   const res = await fetch("/api" + path, {
     method: data ? "POST" : "GET",
     body: data,
     signal,
-    headers: data ? { "x-adv-request": "1" } : {},
+    headers: data
+      ? {
+          "x-adv-request": "1",
+          ...(typeof data === "string" ? { "Content-Type": "application/json" } : {}),
+        }
+      : {},
   })
   if (!res.ok) {
     const { detail } = await res.json().catch(() => ({}))
