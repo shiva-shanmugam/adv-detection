@@ -180,11 +180,17 @@ def test_api_preserves_isolation_and_matches_cli(client, tmp_path, model):
     page = client.get(url + "/events?limit=2").json()
     assert page["items"][0]["line"] == held.decode().splitlines()[0]
     assert page["items"][0]["id"] == "hidden-id"
+    assert [c["field"] for c in page["conditions"]] == ["Action", "Outcome", "Approval"]
+    assert all(t["passed"] for t in page["items"][0]["trace"])
     assert page["total"] == 4
     assert page["counts"] == info["held_out"]
     assert client.get(url + "/events?offset=2").json()["items"][0]["outcome"] == "benign_clear"
     rows = client.get(url + "/events?attempt=1&outcome=flagged").json()["items"]
     assert [r["id"] for r in rows] == ["t3"]
+    assert len(rows[0]["trace"]) == 2
+    miss = client.get(url + "/events?attempt=1&outcome=missed").json()["items"][0]
+    assert miss["trace"][0] == {"passed": False, "actual": '"BulkExport"'}
+    assert [task for task, _ in model.calls] == [EXTRACT, DRAFT, DRAFT]
     assert client.get("/api/runs").json()[0]["status"] == "complete"
 
 

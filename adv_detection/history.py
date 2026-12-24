@@ -1,4 +1,4 @@
-"""Read the pipeline's existing artifacts without executing rules or loading a model."""
+"""Read the pipeline's existing artifacts and explain saved outcomes without loading a model."""
 
 import json
 import re
@@ -10,6 +10,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, Field, model_validator
 
 from .evaluator import Score
+from .explain import explain_page
 from .inputs import LOG_LIMIT, read_text
 from .model import Advisory
 
@@ -189,4 +190,5 @@ def event_page(folder: Path, attempt: int | None, offset: int, limit: int, outco
         raise HTTPException(
             422, "saved log lines unavailable or inconsistent with scores"
         ) from None
-    return {"items": items, "total": total, "counts": counts, "has_logs": True}
+    diagnostics = explain_page(score_path.parent / "rule.yml", items)
+    return {"items": items, "total": total, "counts": counts, "has_logs": True, **diagnostics}

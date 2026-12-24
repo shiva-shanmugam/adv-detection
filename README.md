@@ -49,6 +49,14 @@ The frontend build includes the three named inputs from each case. Keep private 
 
 ![Example library with training and held-out counts, load buttons and collapsed answer keys](docs/screenshots/example-library.png)
 
+## Explain a detection
+
+Open **History**, choose a saved web run and select an event under **Events**. Use the left and right arrow keys to move between events. Choose **held-out** for the final rule or a **training** tab for the rule from that attempt.
+
+The inspector shows the labelled outcome and each condition with `[pass]` or `[fail]`, the rule's expected values and the observed value. All conditions must pass. Alternatives within a condition are joined by **or**. A missing field is shown separately from `null` and the string `"null"`. A false positive means the event passed every check despite its benign label. The rule alone cannot explain the analyst's verdict.
+
+The API checks each condition separately with pySigma and Zircolite on the requested page of saved logs. This local diagnostic step never calls the model, changes scores or revises the rule. If the checks contradict the saved outcome, the viewer reports the discrepancy and keeps the recorded outcome. Missing logs or rules limit what the inspector can show. Very large integer literals can round during compilation, so the inspector warns when a rule integer loses precision in floating-point conversion.
+
 ## Screenshots
 
 These screenshots follow a local run with the fictional Orchard Vault [advisory](examples/brief.txt), [training logs](examples/train.jsonl) and [held-out logs](examples/held-out.jsonl).

@@ -1024,3 +1024,38 @@ section {
     gap: 2px;
   }
 }
+
+.explanation {
+  margin-top: 20px;
+  font-size: 14px;
+}
+.explanation h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.explanation p {
+  margin: 5px 0 14px;
+}
+.explanation ul {
+  margin: 0 0 20px;
+  list-style: none;
+  padding: 0;
+  border-bottom: 1px dashed var(--line);
+}
+.explanation li {
+  display: grid;
+  grid-template-columns: 6ch minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 0 2ch;
+  padding: 9px 0;
+  border-top: 1px dashed var(--line);
+  white-space: pre-wrap;
+}
+@media (max-width: 720px) {
+  .explanation li {
+    grid-template-columns: 6ch minmax(0, 1fr);
+    column-gap: 1ch;
+  }
+  .explanation li span:last-child {
+    grid-column: 2;
+  }
+}

@@ -17,6 +17,78 @@ const names: Record<Outcome, string> = {
 const outcomes = Object.keys(symbols) as Outcome[]
 const pageSize = 96
 
+const reasons: Record<Outcome, string> = {
+  detected: "the rule matched an event labelled malicious.",
+  missed: "the rule skipped an event labelled malicious.",
+  flagged: "the rule matched an event labelled benign.",
+  benign_clear: "the rule skipped an event labelled benign.",
+}
+const operators: Record<string, string> = { startswith: "starts with", endswith: "ends with" }
+
+function Explanation({
+  page,
+  row,
+  split,
+}: {
+  page: LogPage
+  row: LogPage["items"][number]
+  split: number
+}) {
+  const { conditions } = page
+  const { trace, outcome } = row
+  if (!page.has_logs) return null
+  if (!conditions || !trace || trace.length !== conditions.length) {
+    return (
+      <p className="note">
+        explanation unavailable /{" "}
+        {row.explanation_error ?? page.explanation_error ?? "condition details missing"}
+      </p>
+    )
+  }
+  const passed = trace.filter((t) => t.passed).length
+  const match = passed === conditions.length
+  return (
+    <div className="explanation">
+      <div className="flex-line">
+        <h3>{match ? "why it matched" : "why it didn't match"}</h3>
+        <span className="muted">
+          {split ? "training / " + num(split) : "held-out / final rule"}
+        </span>
+      </div>
+      <p>
+        {reasons[outcome]}{" "}
+        <span className="muted">
+          {passed}/{conditions.length} passed. all required.
+        </span>
+      </p>
+      <ul>
+        {conditions.map(({ field, operator, expected, precision_warning }, i) => {
+          const { passed, actual } = trace[i]
+          return (
+            <li key={i}>
+              <span className={!passed && outcome === "missed" ? "attention" : "muted"}>
+                {passed ? "[pass]" : "[fail]"}
+              </span>
+              <span>
+                {field} <span className="muted">{operators[operator] ?? operator}</span>{" "}
+                {expected.join(" or ")}
+                {precision_warning && (
+                  <span className="attention"> / large integer may round during compilation</span>
+                )}
+              </span>
+              <span>
+                <span className="muted">observed </span>
+                {actual ?? "[field missing]"}
+              </span>
+            </li>
+          )
+        })}
+      </ul>
+      <div className="eyebrow">original log</div>
+    </div>
+  )
+}
+
 function Events({ detail }: { detail: Detail }) {
   const scored = detail.attempts.filter((a) => a.training)
   const [split, setSplit] = useState(detail.held_out ? 0 : scored[0]?.attempt)
@@ -148,6 +220,7 @@ function Events({ detail }: { detail: Detail }) {
                 <span>selected / {selected.id ?? "id unavailable"}</span>
                 <span>{names[selected.outcome]}</span>
               </div>
+              <Explanation page={page} row={selected} split={split} />
               {selected.line && <pre className="plain">{selected.line}</pre>}
             </div>
           )}

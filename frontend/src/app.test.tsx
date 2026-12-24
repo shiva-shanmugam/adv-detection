@@ -218,3 +218,37 @@ it("keeps a manual selection while browsing and clears an example without stale 
   await act(async () => container.querySelector<HTMLButtonElement>(".loaded-case button")!.click())
   expect(container.querySelector(".loaded-case, .filename, .preview")).toBeNull()
 })
+
+it("explains each saved outcome, escapes field values and identifies missing fields", async () => {
+  const conditions = [{ field: "Action", operator: "contains", expected: ['"Export"', '"Copy"'] }]
+  const items = ["detected", "missed", "flagged", "benign_clear"].map((outcome, i) => ({
+    id: "r" + i,
+    outcome,
+    line: sample,
+    trace: [{ passed: i % 2 === 0, actual: ['"Export"', null, '"Copy"', sample][i] }],
+  }))
+  vi.stubGlobal("fetch", (url: string) =>
+    url.includes("/events")
+      ? read({
+          items,
+          conditions,
+          total: items.length,
+          has_logs: true,
+          counts: { detected: 1, missed: 1, flagged: 1, benign_clear: 1 },
+        })
+      : read({ status: "complete", held_out: scores, attempts: [], warnings: [] }),
+  )
+  await act(async () => root.render(<RunDetail id="fixture" />))
+  const events = container.querySelectorAll<HTMLButtonElement>(".event-list button")
+  const explanation = () => container.querySelector(".explanation")?.textContent
+  expect(explanation()).toContain('Action contains "Export" or "Copy"')
+  expect(explanation()).toContain("1/1 passed")
+  act(() => events[1].click())
+  expect(explanation()).toContain("[fail]")
+  expect(explanation()).toContain("[field missing]")
+  act(() => events[2].click())
+  expect(explanation()).toContain("matched an event labelled benign")
+  act(() => events[3].click())
+  expect(explanation()).toContain(sample)
+  expect(container.querySelector("strong")).toBeNull()
+})

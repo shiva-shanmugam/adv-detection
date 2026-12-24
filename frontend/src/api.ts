@@ -30,7 +30,15 @@ export type Detail = Summary & {
   events?: Step[]
 }
 export type LogPage = {
-  items: { id: string | null; outcome: Outcome; line: string | null }[]
+  conditions?: { field: string; operator: string; expected: string[]; precision_warning: boolean }[]
+  explanation_error?: string
+  items: {
+    id: string | null
+    outcome: Outcome
+    line: string | null
+    trace?: { passed: boolean; actual: string | null }[]
+    explanation_error?: string
+  }[]
   has_logs: boolean
   counts: Counts
   total: number
