@@ -1,0 +1,10 @@
+title: New anonymous sharing links
+status: experimental
+logsource:
+  category: application
+detection:
+  selection:
+    Workload: [SharePoint, OneDrive]
+    Operation: AnonymousLinkCreated
+  condition: selection
+level: medium

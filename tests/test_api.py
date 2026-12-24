@@ -202,6 +202,12 @@ def test_concurrent_run_is_rejected(client, model):
         assert client.get("/api/status").json()["active"] == url.split("/")[-1]
         assert client.get(url).json()["events"] == [{"stage": "extract"}]
         assert client.post("/api/runs", files=FILES).status_code == 409
+        assert (
+            client.post(
+                url + "/compare", content="rule", headers={"content-type": "text/plain"}
+            ).status_code
+            == 409
+        )
         assert len(client.get("/api/runs").json()) == 1
     finally:
         model.block.set()
@@ -273,6 +279,7 @@ def test_legacy_run_and_incomplete_reports(client, tmp_path):
     url = f"/api/runs/{folder.name}"
     info = client.get(url).json()
     assert info["mode"] == "manual" and not info["warnings"]
+    assert not info["has_logs"]
     page = client.get(url + "/events").json()
     assert not page["has_logs"]
     assert [r["id"] for r in page["items"]] == ["h1", "h2", "h3", None]
@@ -413,3 +420,55 @@ def test_review_rejects_invalid_inputs_and_preserves_corrupt_files(client, tmp_p
     path.symlink_to(path.parent / "report.json")
     assert client.post(endpoint, json=body).status_code == 422
     assert path.is_symlink()
+
+
+def test_compare_frozen_run_without_model_or_writes(client, tmp_path, model):
+    url = start(client)
+    finish(client, url)
+    folder = tmp_path / "runs" / url.split("/")[-1]
+    original = {p: p.read_bytes() for p in folder.rglob("*") if p.is_file()}
+    calls = json.dumps(model.calls)
+    assert client.get(url).json()["has_logs"]
+    endpoint = url + "/compare"
+    headers = {"content-type": "text/plain"}
+    rule = (EXAMPLES / "baseline.yml").read_bytes()
+    data = client.post(endpoint, content=rule, headers=headers).json()
+    assert data["held_out"] == {
+        "final": {"detected": 2, "missed": 0, "flagged": 0, "benign_clear": 2},
+        "baseline": {"detected": 1, "missed": 1, "flagged": 1, "benign_clear": 1},
+        "final_only": [1],
+        "baseline_only": [2],
+    }
+    assert data["training"]["final_only"] == [1]
+    assert data["training"]["baseline_only"] == [2]
+    assert "-    Approval: Missing" in data["diff"]
+    same = client.post(endpoint, content=original[folder / "rule.yml"], headers=headers).json()
+    assert (
+        not same["diff"]
+        and not same["held_out"]["final_only"]
+        and not same["training"]["baseline_only"]
+    )
+    assert {p: p.read_bytes() for p in folder.rglob("*") if p.is_file()} == original
+    assert json.dumps(model.calls) == calls
+
+
+def test_compare_rejects_bad_inputs_and_incomplete_artifacts(client, tmp_path):
+    url = start(client)
+    finish(client, url)
+    folder = tmp_path / "runs" / url.split("/")[-1]
+    rule = (EXAMPLES / "baseline.yml").read_bytes()
+
+    def send(data):
+        return client.post(url + "/compare", content=data, headers={"content-type": "text/plain"})
+
+    assert send(b"x" * 65537).status_code == 413
+    for bad in (b"", b"!!tag invalid", b"\xff", rule.replace(b"Action:", b"UnknownField:")):
+        assert send(bad).status_code == 422
+    assert client.post(url + "/compare", json={}).status_code == 415
+    log = folder / "held-out.jsonl"
+    log.write_bytes(log.read_bytes().replace(b"h1", b"h999"))
+    assert send(rule).status_code == 422
+    log.unlink()
+    assert send(rule).status_code == 422
+    log.symlink_to(EXAMPLES / "held-out.jsonl")
+    assert send(rule).status_code == 422

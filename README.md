@@ -71,6 +71,16 @@ The progress count covers the selected split or training attempt, including othe
 
 Reviews are private local annotations. The app stores the latest decision, note (up to 1,000 characters) and UTC timestamp by event ID in `reviews.json` beside the corresponding scores. Held-out reviews live at the run root and training reviews in the relevant attempt directory. Reviews never enter model prompts, modify labels or scores, or suppress alerts in future runs. Keep the run directory private.
 
+## Compare rules
+
+In a completed web run, expand **compare with a baseline** below the held-out scores. Select the corresponding example, open a local YAML file or paste a hand-written Sigma rule (UTF-8, maximum 64 KiB). Check the selection and choose **compare rules**. The five library examples include broad hand-written baselines in their respective `baseline.yml` files. Orchard Vault uses [its original baseline](examples/baseline.yml).
+
+- **Held-out** compares the recorded final result with a fresh baseline evaluation. **Training** uses the attempt selected by the original run. A negative change in false positives means the final rule flagged fewer benign events.
+- Choose **final only** or **baseline only** to inspect disagreements, including the original event and both outcomes. Equal counts can hide different matches. The diff shows the saved final rule with `-` and the normalized baseline with `+`.
+- The app validates the baseline against training fields and runs it locally with pySigma and Zircolite. It requires both original logs. The comparison never invokes the model, replaces the rule, adjusts scores or applies review exceptions. Results last until you edit the baseline or leave the page.
+
+Choose the baseline before inspecting held-out results. If you adjust a rule after seeing those results, use a fresh held-out split for an independent assessment.
+
 ## Screenshots
 
 These screenshots follow a local run with the fictional Orchard Vault [advisory](examples/brief.txt), [training logs](examples/train.jsonl) and [held-out logs](examples/held-out.jsonl).

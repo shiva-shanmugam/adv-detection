@@ -277,7 +277,12 @@ it("shows saved notes as text and keeps failed review edits on the correct train
           has_logs: true,
           counts: training,
         })
-      : read({ id: "fixture", status: "failed", attempts: [{ attempt: 1, training }], warnings: [] })
+      : read({
+          id: "fixture",
+          status: "failed",
+          attempts: [{ attempt: 1, training }],
+          warnings: [],
+        })
   })
   await act(async () => root.render(<RunDetail id="fixture" />))
   expect(container.querySelector(".review-note")?.textContent).toBe(sample)
@@ -295,4 +300,60 @@ it("shows saved notes as text and keeps failed review edits on the correct train
   expect(container.textContent).toContain("review changed elsewhere")
   act(() => container.querySelectorAll<HTMLButtonElement>(".event-list button")[1].click())
   expect(container.querySelector(".review")).toBeNull()
+})
+
+it("compares a local baseline, inspects differences and clears stale results", async () => {
+  const other = { ...scores, detected: 0, missed: 1 }
+  const held = { final: scores, baseline: other, final_only: [2], baseline_only: [] }
+  const training = { ...held, baseline: scores, final_only: [] }
+  const requests: string[] = []
+  vi.stubGlobal("fetch", (url: string, options: RequestInit) => {
+    requests.push(url)
+    if (url.endsWith("/compare")) {
+      expect(options.body).toBeInstanceOf(Blob)
+      return read({ title: sample, diff: "+ " + sample, held_out: held, training })
+    }
+    if (url.includes("/events"))
+      return read({
+        items: [{ id: "a", outcome: "detected", line: sample }],
+        total: 1,
+        has_logs: true,
+        counts: scores,
+      })
+    return read({
+      id: "fixture",
+      status: "complete",
+      rule: "final",
+      selected_attempt: 2,
+      has_logs: true,
+      held_out: scores,
+      attempts: [],
+      warnings: [],
+    })
+  })
+  await act(async () => root.render(<RunDetail id="fixture" />))
+  const panel = container.querySelector(".comparison")!
+  const select = panel.querySelector("select")!
+  function click(text: string) {
+    const button = Array.from(panel.querySelectorAll("button")).find((b) =>
+      b.textContent?.includes(text),
+    )!
+    button.click()
+  }
+  act(() => {
+    select.value = "2"
+    select.dispatchEvent(new Event("change", { bubbles: true }))
+  })
+  expect(panel.querySelector("textarea")?.value).toContain("4720")
+  await act(async () => click("compare rules"))
+  expect(requests).toContain("/api/runs/fixture/compare")
+  expect(panel.querySelector("table")?.textContent).toContain("+1")
+  await act(async () => click("final only"))
+  expect(requests).toContain("/api/runs/fixture/events?limit=1&offset=2")
+  expect(panel.querySelector(".change-row pre")?.textContent).toBe(sample)
+  expect(panel.querySelector("strong")).toBeNull()
+  act(() => click("training / 02"))
+  expect(panel.textContent).toContain("both rules matched the same events")
+  act(() => click("[ clear ]"))
+  expect(panel.querySelector("table")).toBeNull()
 })

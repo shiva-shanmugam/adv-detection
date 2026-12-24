@@ -1,0 +1,12 @@
+title: Successful privileged group additions
+status: experimental
+logsource:
+  category: application
+detection:
+  selection:
+    type: GRP_MGMT
+    change: AddMember
+    groupName: [wheel, ops-admins]
+    res: success
+  condition: selection
+level: medium

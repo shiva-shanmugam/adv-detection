@@ -1,0 +1,11 @@
+title: Account creation on checkout kiosks
+status: experimental
+logsource:
+  category: application
+detection:
+  selection:
+    Channel: Security
+    EventID: '4720'
+    AssetType: Kiosk
+  condition: selection
+level: medium

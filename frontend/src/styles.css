@@ -1116,6 +1116,7 @@ section {
   position: absolute;
   opacity: 0;
 }
+.comparison textarea,
 .review textarea {
   display: block;
   margin-top: 6px;
@@ -1131,7 +1132,82 @@ section {
 .review-actions {
   margin-top: 15px;
 }
+.comparison .outline:enabled,
 .review .outline:enabled {
   color: var(--red);
   border-color: currentColor;
+}
+
+.comparison {
+  margin: 26px 0;
+  border-block: 1px dashed var(--line);
+  padding: 14px 0;
+  font-size: 14px;
+}
+.comparison summary {
+  cursor: pointer;
+  list-style: none;
+  width: fit-content;
+}
+.comparison summary::-webkit-details-marker {
+  display: none;
+}
+.comparison summary::before {
+  content: "[+] ";
+  color: var(--muted);
+}
+.comparison[open] > summary::before,
+.comparison details[open] > summary::before {
+  content: "[-] ";
+}
+.comparison .note,
+.comparison-results,
+.comparison details,
+.change-row p {
+  margin: 16px 0;
+}
+.baseline-picker {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin: 18px 0;
+}
+.baseline-picker select {
+  max-width: 100%;
+  border: 1px solid var(--line);
+  padding: 8px;
+}
+.comparison table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: right;
+  margin: 18px 0;
+}
+.comparison caption,
+.comparison th:first-child {
+  text-align: left;
+}
+.comparison caption,
+.comparison thead {
+  color: var(--muted);
+}
+.comparison th,
+.comparison td {
+  padding: 7px 0 7px 1ch;
+  border-bottom: 1px dashed var(--line);
+  font-weight: normal;
+}
+.comparison th:first-child {
+  padding-left: 0;
+}
+.comparison .plain {
+  margin-top: 12px;
+}
+@media (max-width: 500px) {
+  .comparison table {
+    font-size: 12px;
+  }
+  .comparison th:not(:first-child) {
+    white-space: nowrap;
+  }
 }

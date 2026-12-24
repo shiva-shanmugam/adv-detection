@@ -17,6 +17,7 @@ from fastapi.responses import JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
+from .comparison import RULE_LIMIT, compare
 from .history import RUN_ID, Progress, artifact, details, directory, event_page, summary
 from .model import LocalModel
 from .reviews import Change, attach_reviews, update_review
@@ -52,6 +53,7 @@ class Worker:
         self.factory = factory
         self.active = None
         self.lock = Lock()
+        self.comparing = False
 
     @property
     def ready(self):
@@ -61,6 +63,8 @@ class Worker:
 
     def submit(self, incoming: Path, tries: int) -> str:
         with self.lock:
+            if self.comparing:
+                raise HTTPException(409, "a rule comparison is active")
             if self.active:
                 raise HTTPException(409, "a run is already active")
             folder = new_folder(self.root)
@@ -194,6 +198,10 @@ def create_app(*, root: Path | None = None, model_path: Path | None = None, fact
     def detail(run_id: str):
         folder = directory(root, run_id)
         data = details(folder, worker.active)
+        data["has_logs"] = all(
+            path.is_file() and not path.is_symlink()
+            for path in (folder / "training.jsonl", folder / "held-out.jsonl")
+        )
         if (folder / "progress.json").exists():
             try:
                 state = progress_state(folder, worker)
@@ -234,6 +242,26 @@ def create_app(*, root: Path | None = None, model_path: Path | None = None, fact
         page = event_page(folder, attempt, offset, limit, outcome)
         attach_reviews(folder, attempt, page)
         return page
+
+    @app.post("/api/runs/{run_id}/compare")
+    async def compare_rule(run_id: str, request: Request):
+        folder = directory(root, run_id)
+        if request.headers.get("content-type", "").split(";")[0] != "text/plain":
+            raise HTTPException(415, "send the baseline as plain text")
+        body = bytearray()
+        async for chunk in request.stream():
+            if len(body) + len(chunk) > RULE_LIMIT:
+                raise HTTPException(413, "baseline exceeds 64 KiB")
+            body.extend(chunk)
+        with worker.lock:
+            if worker.active or worker.comparing:
+                raise HTTPException(409, "a run or comparison is active")
+            worker.comparing = True
+        try:
+            return await run_in_threadpool(compare, folder, bytes(body))
+        finally:
+            with worker.lock:
+                worker.comparing = False
 
     @app.post("/api/runs/{run_id}/reviews")
     async def review(run_id: str, request: Request, attempt: int | None = Query(None, ge=1, le=5)):

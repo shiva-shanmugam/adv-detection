@@ -23,6 +23,7 @@ export type Summary = {
   failed_stage?: string
 }
 export type Detail = Summary & {
+  has_logs: boolean
   advisory?: { product: string; versions: string[]; expected_log_traces: string[] }
   rule?: string
   error?: string
@@ -71,7 +72,7 @@ export class ApiError extends Error {
 
 export async function api<T>(
   path: string,
-  data?: FormData | string,
+  data?: FormData | string | Blob,
   signal?: AbortSignal,
 ): Promise<T> {
   const res = await fetch("/api" + path, {

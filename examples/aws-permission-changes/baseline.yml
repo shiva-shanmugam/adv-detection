@@ -1,0 +1,12 @@
+title: Successful production role grants
+status: experimental
+logsource:
+  category: application
+detection:
+  selection:
+    eventSource: iam.amazonaws.com
+    eventName: [AttachRolePolicy, PutRolePolicy]
+    environment: Production
+    outcome: Success
+  condition: selection
+level: medium
