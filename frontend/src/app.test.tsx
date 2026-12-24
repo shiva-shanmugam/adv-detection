@@ -136,3 +136,85 @@ it("keeps unreadable reports visible with no score bars", async () => {
   expect(container.textContent).toContain("unreadable")
   expect(container.querySelector(".bar")).toBeNull()
 })
+
+async function uploadContents(body: FormData) {
+  const results: Record<string, string> = {}
+  for (const [field, file] of body) {
+    expect(file).toBeInstanceOf(File)
+    results[field] = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(reader.result as string)
+      reader.onerror = () => reject(reader.error)
+      reader.readAsText(file as File)
+    })
+  }
+  return results
+}
+
+it("loads each complete case in one preview without submitting answers or starting a run", async () => {
+  const { examples } = await import("./examples")
+  const requests: { url: string; body: FormData }[] = []
+  vi.stubGlobal("fetch", (url: string, options: RequestInit) => {
+    requests.push({ url, body: options.body as FormData })
+    return read({
+      advisory: { text: sample },
+      training: { text: "training" },
+      held_out: { text: "held out" },
+    })
+  })
+  const status = { model_ready: true, active: null }
+  expect(examples).toHaveLength(5)
+  for (const [i, example] of examples.entries()) {
+    window.location.hash = "/examples"
+    await act(async () => root.render(<NewRun status={status} library />))
+    await act(() => vi.dynamicImportSettled())
+    const row = container.querySelectorAll(".scenario")[i]
+    expect(row.querySelector("h2")?.textContent).toBe(example.title)
+    expect(row.querySelector(".answer")?.hasAttribute("hidden")).toBe(true)
+    act(() => row.querySelector<HTMLButtonElement>(".answer-toggle")!.click())
+    expect(row.textContent).toContain(example.review)
+    expect(requests).toHaveLength(i)
+    await act(async () => row.querySelector<HTMLButtonElement>(".load-case")!.click())
+    expect(window.location.hash).toBe("#/")
+    await act(async () => root.render(<NewRun status={status} />))
+    expect(requests).toHaveLength(i + 1)
+    expect(requests[i].url).toBe("/api/preview")
+    expect(await uploadContents(requests[i].body)).toEqual({
+      advisory: example.advisory,
+      training: example.training,
+      held_out: example.held_out,
+    })
+    expect(container.querySelector(".loaded-case")?.textContent).toContain(example.title)
+    expect(container.querySelectorAll(".filename")).toHaveLength(3)
+    expect(container.querySelector(".preview pre")?.textContent).toBe(sample)
+  }
+
+  await act(async () =>
+    container.querySelector<HTMLButtonElement>('button[type="submit"]')!.click(),
+  )
+  expect(requests).toHaveLength(6)
+  expect(requests[5].url).toBe("/api/runs?tries=5")
+  expect(await uploadContents(requests[5].body)).toEqual(await uploadContents(requests[4].body))
+  window.location.hash = "/"
+})
+
+it("keeps a manual selection while browsing and clears an example without stale previews", async () => {
+  vi.stubGlobal("fetch", () => read({ advisory: { text: sample } }))
+  async function show(library: boolean) {
+    await act(async () => root.render(<NewRun library={library} />))
+    if (library) await act(() => vi.dynamicImportSettled())
+  }
+  await show(false)
+  const input = container.querySelector("#advisory")!
+  Object.defineProperty(input, "files", { value: [new File([sample], "manual.txt")] })
+  await act(async () => input.dispatchEvent(new Event("change", { bubbles: true })))
+  await show(true)
+  expect(container.textContent).toContain("replaces your current selection")
+  await show(false)
+  expect(container.querySelector(".filename")?.textContent).toBe("manual.txt")
+  await show(true)
+  await act(async () => container.querySelector<HTMLButtonElement>(".load-case")!.click())
+  await show(false)
+  await act(async () => container.querySelector<HTMLButtonElement>(".loaded-case button")!.click())
+  expect(container.querySelector(".loaded-case, .filename, .preview")).toBeNull()
+})

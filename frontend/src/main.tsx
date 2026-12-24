@@ -15,6 +15,8 @@ function App() {
   const { value: status, error, refresh } = useApi<Status>("/status", 3500)
   const route = hash.match(/^#\/runs\/(\d{8}T\d{6}Z-[0-9a-f]{10})(\/live)?$/)
   const isHome = hash === "#/" || !hash
+  const isLibrary = hash === "#/examples"
+  const isIntake = isHome || isLibrary
   useEffect(() => {
     function navigate() {
       setHash(location.hash)
@@ -27,8 +29,15 @@ function App() {
     document.querySelector("main")?.focus({ preventScroll: true })
     window.scrollTo(0, 0)
     document.title =
-      (isHome ? "new run" : route?.[2] ? "live run" : route ? "run detail" : "history") +
-      " / adv-detection"
+      (isHome
+        ? "new run"
+        : isLibrary
+          ? "example library"
+          : route?.[2]
+            ? "live run"
+            : route
+              ? "run detail"
+              : "history") + " / adv-detection"
   }, [hash])
   return (
     <div className="shell">
@@ -40,20 +49,23 @@ function App() {
           <a href="#/" aria-current={isHome ? "page" : undefined}>
             new run
           </a>
+          <a href="#/examples" aria-current={isLibrary ? "page" : undefined}>
+            examples
+          </a>
           <a href="#/history" aria-current={hash === "#/history" ? "page" : undefined}>
             history
           </a>
         </nav>
       </header>
-      <main tabIndex={-1} key={hash}>
+      <main tabIndex={-1} key={isIntake ? "intake" : hash}>
         {error && <ErrorLine>local api unavailable / {error}</ErrorLine>}
         {status?.active && !route?.[2] && (
           <a className="busy" href={"#/runs/" + status.active + "/live"}>
             [@] running / {short(status.active)} <span>[ open ]</span>
           </a>
         )}
-        {isHome ? (
-          <NewRun status={status} />
+        {isIntake ? (
+          <NewRun status={status} library={isLibrary} />
         ) : hash === "#/history" ? (
           <History active={status?.active} />
         ) : route ? (

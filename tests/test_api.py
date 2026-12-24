@@ -103,6 +103,31 @@ def test_upload_preview_and_cleanup(client, tmp_path, model):
     assert not model.calls
 
 
+@pytest.mark.parametrize(
+    ("directory", "training", "held_out"),
+    [
+        ("exchange-inbox-rules", (64, 4), (32, 3)),
+        ("aws-permission-changes", (48, 4), (24, 3)),
+        ("windows-account-creation", (56, 4), (28, 3)),
+        ("linux-privileged-groups", (40, 3), (20, 2)),
+        ("m365-file-sharing", (60, 4), (30, 4)),
+    ],
+)
+def test_library_case_uses_standard_preview(directory, training, held_out, client, model):
+    files = {
+        key: (name, (EXAMPLES / directory / name).read_bytes())
+        for key, (name, _) in uploads.FILES.items()
+    }
+    response = client.post("/api/preview", files=files)
+    assert response.status_code == 200, response.text
+    preview = response.json()
+    assert preview["advisory"]["text"] == files["advisory"][1].decode()
+    for key, counts in (("training", training), ("held_out", held_out)):
+        assert (preview[key]["count"], preview[key]["malicious"]) == counts
+    assert not model.calls
+    assert client.get("/api/runs").json() == []
+
+
 def test_api_preserves_isolation_and_matches_cli(client, tmp_path, model):
     held = (
         FILES["held_out"][1]

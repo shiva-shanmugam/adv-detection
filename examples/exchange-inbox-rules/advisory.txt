@@ -1,0 +1,24 @@
+Mariner Components | Incident review MC-2461 | 30 October 2026
+Microsoft 365 Exchange Online | Finance and shared mailboxes
+Training exercise using synthetic audit data
+
+A supplier called about an overdue invoice. Accounts Payable found that
+the bank details on the payment request differed from the supplier's
+vendor record. While checking the shared mailbox, the team found a rule
+named "Invoice copies" that would copy invoice emails to an outside address.
+Neither the mailbox owner nor the finance manager had approved the change.
+
+Find other successful inbox rule changes that could send mail outside the
+company and its contracted processors. Include edits to existing rules as
+well as new rules. Check both forwarding and redirection. Finance also uses
+legitimate internal handoffs and sends invoices to a contracted processor.
+
+The normalized Exchange audit record for the confirmed change showed
+Operation "New-InboxRule", ResultStatus "True", RuleAction "ForwardTo"
+and DestinationScope "External". A successful edit uses "Set-InboxRule".
+A redirect appears as RuleAction "RedirectTo".
+
+The mail team classifies recipient domains as Internal, Partner or External.
+An external recipient warrants review. An analyst must check any separate
+business approval before confirming an incident. The audit record describes
+the rule change. It cannot establish that a payment or any message was sent.

@@ -1,7 +1,10 @@
-import { useEffect, useState, type FormEvent } from "react"
+import { lazy, Suspense, useEffect, useState, type FormEvent } from "react"
 import { api, ApiError, type Status } from "./api"
 import { ErrorLine, Heading, Loading } from "./common"
+import type { Example } from "./examples"
 import Globe from "./Globe"
+
+const ExampleLibrary = lazy(() => import("./ExampleLibrary"))
 
 const inputs = [
   { key: "advisory", label: "advisory", type: "txt", limit: "16 KiB", max: 16384 },
@@ -18,8 +21,9 @@ function form(files: Files) {
   return data
 }
 
-export function NewRun({ status }: { status?: Status }) {
+export function NewRun({ status, library }: { status?: Status; library?: boolean }) {
   const [files, setFiles] = useState<Files>({})
+  const [exampleTitle, setExampleTitle] = useState("")
   const [preview, setPreview] = useState<Preview>({})
   const [tab, setTab] = useState<Field>("advisory")
   const [error, setError] = useState<ApiError>()
@@ -27,14 +31,33 @@ export function NewRun({ status }: { status?: Status }) {
   const [starting, setStarting] = useState(false)
   const [tries, setTries] = useState(5)
 
+  function select(next: Files, tab: Field, title = "") {
+    setExampleTitle(title)
+    setTab(tab)
+    setError(undefined)
+    setPreview({})
+    setFiles(next)
+  }
+
   function change(key: Field, file?: File) {
     const next = { ...files }
     if (file) next[key] = file
     else delete next[key]
-    setTab(file ? key : (Object.keys(next)[0] as Field) || "advisory")
-    setError(undefined)
-    setPreview({})
-    setFiles(next)
+    select(next, file ? key : (Object.keys(next)[0] as Field) || "advisory")
+  }
+
+  function loadExample(example: Example) {
+    // Only the three inputs enter the same preview and upload path as a manual selection.
+    select(
+      {
+        advisory: new File([example.advisory], "advisory.txt"),
+        training: new File([example.training], "training.jsonl"),
+        held_out: new File([example.held_out], "held-out.jsonl"),
+      },
+      "advisory",
+      example.title,
+    )
+    window.location.hash = "/"
   }
 
   useEffect(() => {
@@ -82,6 +105,13 @@ export function NewRun({ status }: { status?: Status }) {
       setStarting(false)
     }
   }
+  if (library) {
+    return (
+      <Suspense fallback={<Loading label="opening example library" />}>
+        <ExampleLibrary onLoad={loadExample} hasFiles={Object.keys(files).length > 0} />
+      </Suspense>
+    )
+  }
   const selected = preview[tab]
   return (
     <>
@@ -95,7 +125,18 @@ export function NewRun({ status }: { status?: Status }) {
           </h1>
           <p className="subtitle">draft and test a sigma rule against labelled logs.</p>
           <form onSubmit={launch}>
-            <Heading>input files</Heading>
+            <div className="input-heading">
+              <Heading>input files</Heading>
+              <a href="#/examples">[ example library ]</a>
+            </div>
+            {exampleTitle && (
+              <div className="loaded-case">
+                <span role="status">example / {exampleTitle}</span>
+                <button type="button" disabled={starting} onClick={() => select({}, "advisory")}>
+                  [ clear ]
+                </button>
+              </div>
+            )}
             {inputs.map(({ key, label, type, limit }) => (
               <div key={key} className="upload">
                 <div className="upload-row">

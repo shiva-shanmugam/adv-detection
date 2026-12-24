@@ -1,0 +1,16 @@
+title: Detect External Forwarding Rules
+status: experimental
+logsource:
+  category: application
+detection:
+  selection:
+    Operation:
+    - New-InboxRule
+    - Set-InboxRule
+    ResultStatus: 'True'
+    RuleAction:
+    - ForwardTo
+    - RedirectTo
+    DestinationScope: External
+  condition: selection
+level: medium

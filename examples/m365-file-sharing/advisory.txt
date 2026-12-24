@@ -1,0 +1,15 @@
+Meridian Design | Document governance | 30 October 2026
+Microsoft 365 SharePoint and OneDrive | synthetic exercise
+
+A client found an unrestricted sharing link in a project handover.
+The file contained a confidential cost estimate. The records team wants to
+find other sensitive documents shared with anyone who has the link.
+
+The audit feed records Operation "AnonymousLinkCreated" for a new anyone
+link. Review both SharePoint and OneDrive. The document catalogue adds a
+Classification field. The confirmed estimate was "Confidential". Files
+marked "Restricted" also require named recipients.
+
+Public brochures may use anyone links. Links for specified people, visits
+to an existing link and link removals are different events. Classification
+is a snapshot at event time. A new link alone cannot establish a download.

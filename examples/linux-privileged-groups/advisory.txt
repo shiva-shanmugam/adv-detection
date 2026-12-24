@@ -1,0 +1,16 @@
+Clearbrook Imaging | Access recertification | 30 October 2026
+Linux Audit | production imaging servers | synthetic exercise
+
+During access review, a shift lead found an unrequested addition to an
+administrative group on an imaging server. Membership normally comes from
+a scheduled reconciliation job. Look for direct, successful additions
+to either of the two privileged groups on production hosts.
+
+The first confirmed record has type "GRP_MGMT", change "AddMember",
+groupName "wheel", res "success", origin "Interactive" and tier "Production".
+The second administrative group is called "ops-admins".
+
+The audit collector normalizes membership changes and resolves the group
+name. The scheduler inventory and asset register supply origin and tier.
+Group removals, failed updates, lab activity and routine job runs also
+appear in the feed. Review the change register before escalating a match.

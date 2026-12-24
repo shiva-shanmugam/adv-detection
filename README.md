@@ -2,7 +2,7 @@
 
 Draft and test a single-event Sigma rule against previously recorded JSONL. The evaluator uses pySigma and Zircolite in Python. Drafting uses a local ChatML GGUF file through llama.cpp. No model server, external inference API, log collection, or traffic generation is involved.
 
-[Setup](#setup) · [Start the web app](#start-the-web-app) · [Screenshots](#screenshots) · [CLI](#cli) · [Input format](#input-contract)
+[Setup](#setup) · [Start the web app](#start-the-web-app) · [Example library](#example-library) · [Screenshots](#screenshots) · [CLI](#cli) · [Input format](#input-contract)
 
 ## Setup
 
@@ -30,6 +30,24 @@ Open [adv-detection](http://127.0.0.1:8000). The launcher type-checks and builds
 **Local retention.** Web runs keep both uploaded JSONL files inside the private run directory, including on evaluation failure. The worker removes its advisory text copy when it exits normally or handles a failure. An abrupt shutdown may leave temporary files. Existing CLI runs contain outcome IDs and a benign count only. Their original lines and unrecorded benign IDs are unavailable. The viewer never attempts to reconstruct them.
 
 The app is intended for a trusted, single-user computer. Other processes on that computer may access the loopback API. Keep `runs/` private. Use `ADV_RUNS` to select the directory at launch. Keep any custom directory outside public or version-controlled paths. The app rejects cross-origin browser requests, uses fixed filenames, limits the multipart body and each input, and displays uploaded text as plain text. The browser has no URL or command input.
+
+## Example library
+
+Open [examples](http://127.0.0.1:8000/#/examples) and select **load** on a case. One click fills the advisory, training logs and held-out logs on **new run**. Check the preview, replace any file if needed, then select **start run**. Browsing preserves the current selection. Loading another case replaces all three files.
+
+Each case uses synthetic records from two separate months. Open **answer key** to compare the labelled line numbers and read the analyst's notes. These notes stay in the browser. The same validation, training and held-out evaluation apply to manual uploads and examples.
+
+| Case | Training | Held-out | Audit data and local fields |
+| --- | ---: | ---: | --- |
+| [Suspicious email forwarding](examples/exchange-inbox-rules/) | 64 | 32 | [Exchange rule changes](https://learn.microsoft.com/en-us/purview/audit-log-identify-mailbox-rules) with recipient domains classified by the mail team |
+| [Unexpected permission changes](examples/aws-permission-changes/) | 48 | 24 | [CloudTrail records](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-event-reference-record-contents.html) with normalized outcomes, actor classes and environments |
+| [Unusual account creation](examples/windows-account-creation/) | 56 | 28 | [Windows event 4720](https://learn.microsoft.com/en-us/windows/security/threat-protection/auditing/event-4720) and related events with text IDs, creator types and asset inventory |
+| [Privileged account changes](examples/linux-privileged-groups/) | 40 | 20 | [Linux Audit group events](https://access.redhat.com/kb/4409591) with normalized membership changes, job origin and host tier |
+| [Unusual file sharing](examples/m365-file-sharing/) | 60 | 30 | [SharePoint and OneDrive sharing activity](https://learn.microsoft.com/en-us/purview/audit-log-sharing) with document classifications at event time |
+
+The frontend build includes the three named inputs from each case. Keep private logs out of those example files. Use the upload form for your own data.
+
+![Example library with training and held-out counts, load buttons and collapsed answer keys](docs/screenshots/example-library.png)
 
 ## Screenshots
 

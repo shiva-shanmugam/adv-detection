@@ -1,0 +1,16 @@
+Westmere Retail | Endpoint operations | 30 October 2026
+Windows 11 Enterprise 24H2 | Security log | synthetic exercise
+
+A store technician found a second local user on a self-checkout kiosk. The
+store manager confirmed that nobody had requested the account. New accounts
+on kiosks normally come from the device provisioning service.
+
+Review new local users created by people on checkout kiosks across all
+branches. The confirmed record has EventID "4720", Channel "Security",
+AssetType "Kiosk" and CreatorType "Human". The subject identifies the
+creator and the target identifies the new user.
+
+The collector stores EventID as text. These records cover local accounts.
+AssetType comes from inventory and CreatorType from the staff directory.
+Routine account edits, laptop provisioning and account disabling also
+appear in this feed. A creation event alone does not establish a sign-in.

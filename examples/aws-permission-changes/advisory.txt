@@ -1,0 +1,15 @@
+Harbor Freightways | Cloud permissions review | 30 October 2026
+AWS CloudTrail | synthetic exercise
+
+The reporting service gained permissions during a release freeze, but the
+release team found no matching deployment. An engineer's personal role
+appeared in the change record. Find other production roles where a person
+granted permissions directly. Include managed and inline policies.
+
+The normalized audit record showed eventSource "iam.amazonaws.com",
+eventName "AttachRolePolicy", outcome "Success", environment "Production"
+and actorClass "Human". Inline changes appear as eventName "PutRolePolicy".
+
+The collector adds environment and actorClass from account and staff
+inventories. Deployment jobs, denied requests, sandbox work and removals
+are routine here. Emergency approvals live in a separate change register.
