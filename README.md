@@ -95,6 +95,14 @@ The converters handle this app's single Sigma selection, with all conditions req
 
 Only the selected final rule contributes conditions. The export does not include logs, scores, analyst notes or business exceptions. Rule values themselves can contain sensitive information. The app does not contact a SIEM or create an alert. Check local schema, case handling, time range and query behavior in your environment before operational use. The displayed scores come from the original Zircolite evaluation.
 
+## Detection analytics
+
+Open [analytics](http://127.0.0.1:8000/#/analytics) for the latest completed run's held-out precision, recall, F1 and confusion matrix. Select a row in the trend to inspect that run, or switch the summary to **pooled**. The dashboard reads saved counts only. Incomplete or unavailable results are excluded and counted separately.
+
+- Precision measures how many alerts were malicious. Recall measures how many malicious events generated alerts. F1 combines them as `2 × detected / (2 × detected + missed + false positives)`. A zero denominator displays as `n/a`.
+- Pooled results sum event counts before computing scores. Repeated datasets count once per run. Runs can use different datasets, so an upward trend alone cannot establish improvement.
+- Switch to **training** to compare the selected attempt from each run. The separate attempt history always uses training data. Rejected attempts have no score.
+
 ## Screenshots
 
 These screenshots follow a local run with the fictional Orchard Vault [advisory](examples/brief.txt), [training logs](examples/train.jsonl) and [held-out logs](examples/held-out.jsonl).

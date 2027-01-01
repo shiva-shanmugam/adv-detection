@@ -7,6 +7,7 @@ import { type Status, useApi } from "./api"
 import { ErrorLine, short } from "./common"
 import { NewRun } from "./NewRun"
 import { LiveRun } from "./LiveRun"
+import { Analytics } from "./Analytics"
 import { History } from "./History"
 import { RunDetail } from "./RunDetail"
 
@@ -15,6 +16,7 @@ function App() {
   const { value: status, error, refresh } = useApi<Status>("/status", 3500)
   const route = hash.match(/^#\/runs\/(\d{8}T\d{6}Z-[0-9a-f]{10})(\/live)?$/)
   const isHome = hash === "#/" || !hash
+  const isAnalytics = hash === "#/analytics"
   const isLibrary = hash === "#/examples"
   const isIntake = isHome || isLibrary
   useEffect(() => {
@@ -37,7 +39,9 @@ function App() {
             ? "live run"
             : route
               ? "run detail"
-              : "history") + " / adv-detection"
+              : isAnalytics
+                ? "analytics"
+                : "history") + " / adv-detection"
   }, [hash])
   return (
     <div className="shell">
@@ -55,6 +59,9 @@ function App() {
           <a href="#/history" aria-current={hash === "#/history" ? "page" : undefined}>
             history
           </a>
+          <a href="#/analytics" aria-current={isAnalytics ? "page" : undefined}>
+            analytics
+          </a>
         </nav>
       </header>
       <main tabIndex={-1} key={isIntake ? "intake" : hash}>
@@ -68,6 +75,8 @@ function App() {
           <NewRun status={status} library={isLibrary} />
         ) : hash === "#/history" ? (
           <History active={status?.active} />
+        ) : isAnalytics ? (
+          <Analytics active={status?.active} />
         ) : route ? (
           route[2] ? (
             <LiveRun id={route[1]} />

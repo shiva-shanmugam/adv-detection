@@ -1,3 +1,4 @@
+import { Analytics, quality } from "./Analytics"
 import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
@@ -396,4 +397,80 @@ it("previews only the final rule and discards the query when a mapping changes",
     input.dispatchEvent(new Event("input", { bubbles: true }))
   })
   expect(panel.querySelector(".export-preview")).toBeNull()
+})
+
+it("distinguishes undefined metrics from genuine zero scores", () => {
+  expect(quality({ detected: 0, missed: 0, flagged: 0, benign_clear: 12 })).toEqual({
+    precision: null,
+    recall: null,
+    f1: null,
+  })
+  expect(quality({ detected: 0, missed: 2, flagged: 0, benign_clear: 1 })).toEqual({
+    precision: null,
+    recall: 0,
+    f1: 0,
+  })
+  expect(quality({ detected: 0, missed: 0, flagged: 2, benign_clear: 1 })).toEqual({
+    precision: 0,
+    recall: null,
+    f1: 0,
+  })
+  expect(quality({ detected: 4, missed: 2, flagged: 1, benign_clear: 9 })).toEqual({
+    precision: 4 / 5,
+    recall: 4 / 6,
+    f1: 8 / 11,
+  })
+})
+
+it("shows the latest completed matrix, pools counts and separates training from held-out scores", async () => {
+  const held = { detected: 3, missed: 1, flagged: 2, benign_clear: 7 }
+  const run = {
+    status: "complete",
+    mode: "local LLM",
+    selected_attempt: 2,
+    attempts: [
+      { attempt: 1, error: "invalid" },
+      { attempt: 2, training: scores },
+    ],
+    training: scores,
+  }
+  const request = vi.fn((_url: string) =>
+    read([
+      { ...run, id: "failed", status: "failed", held_out: held },
+      { ...run, id: "new", held_out: held },
+      { ...run, id: "old", held_out: scores },
+    ]),
+  )
+  vi.stubGlobal("fetch", request)
+  await act(async () => root.render(<Analytics />))
+  expect(container.textContent).toContain("1 excluded")
+  const matrix = () => Array.from(container.querySelectorAll("td"), (cell) => cell.textContent)
+  expect(matrix()).toEqual(["3", "1", "2", "7"])
+  const results = () =>
+    Array.from(container.querySelectorAll("dd .gauge"), (cell) => cell.lastChild?.textContent)
+  expect(results()).toEqual(["60.0%", "75.0%", "66.7%"])
+  expect(container.textContent).toContain("rejected / no score")
+  const select = container.querySelector("select")!
+  act(() => {
+    select.value = "all"
+    select.dispatchEvent(new Event("change", { bubbles: true }))
+  })
+  expect(matrix()).toEqual(["4", "1", "2", "8"])
+  expect(results()).toEqual(["66.7%", "80.0%", "72.7%"])
+  const trend = container.querySelectorAll<HTMLButtonElement>(".quality-trend button")
+  expect(trend).toHaveLength(2)
+  expect(trend[0].textContent).toContain("old")
+  act(() => trend[1].click())
+  expect(matrix()).toEqual(["3", "1", "2", "7"])
+  act(() => container.querySelectorAll<HTMLButtonElement>(".tabs button")[1].click())
+  expect(matrix()).toEqual(["1", "0", "0", "1"])
+  expect(request).toHaveBeenCalledTimes(1)
+  expect(request.mock.calls[0][0]).toBe("/api/runs")
+})
+
+it("keeps empty history free of invented scores", async () => {
+  vi.stubGlobal("fetch", () => read([]))
+  await act(async () => root.render(<Analytics />))
+  expect(container.textContent).toContain("no completed runs")
+  expect(container.querySelector("table,.gauge")).toBeNull()
 })
