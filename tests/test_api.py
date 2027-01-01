@@ -583,3 +583,68 @@ def test_analyst_report(client, model):
     assert "PRIVATE_APPROVAL" not in text and "Items" not in text
     assert "Action: Export" in pages[1].extract_text()
     assert json.dumps(model.calls) == calls
+
+
+def test_benchmarks_are_serial_and_isolated(tmp_path, monkeypatch):
+    import time
+
+    primary = tmp_path / "a.gguf"
+    primary.touch()
+    other = tmp_path / "b.gguf"
+    other.touch()
+    monkeypatch.setenv("ADV_BENCH_MODELS", json.dumps({"second": str(other)}))
+    models = []
+
+    def factory(path):
+        model = FakeModel(
+            FACTS,
+            json.dumps(
+                {
+                    "title": "Kiosk",
+                    "terms": [
+                        term("EventID", "4720"),
+                        term("AssetType", "Kiosk"),
+                        term("CreatorType", "Human"),
+                    ],
+                }
+            ),
+        )
+        if not models:
+            model.block.clear()
+        models.append(model)
+        return model
+
+    app = create_app(root=tmp_path / "runs", model_path=primary, factory=factory)
+    with TestClient(app, base_url=ORIGIN, headers={"x-adv-request": "1"}) as c:
+        url = "/api/benchmarks"
+        plan = {
+            "models": ["default", "second"],
+            "scenario": "windows-account-creation",
+            "repeats": 2,
+        }
+        assert c.post(url, json={**plan, "models": ["/tmp/gguf"]}).status_code == 422
+        assert c.post(url, json=plan).status_code == 202
+        try:
+            assert c.post(url, json=plan).status_code == 409
+            assert c.post("/api/runs", files=FILES).status_code == 409
+        finally:
+            models[0].block.set()
+        for _ in range(200):
+            if not c.get("/api/status").json()["benchmark"]:
+                break
+            time.sleep(0.02)
+        results = c.get(url).json()
+        assert str(tmp_path) not in json.dumps(results)
+        batch = results["batches"][0]
+        assert batch["status"] == "complete"
+        assert [t["variant"] for t in batch["trials"]] == [1, 1, 1, 1]
+        assert all(t["counts"]["detected"] == 3 for t in batch["trials"])
+        assert c.get("/api/runs").json() == []
+        ids = [
+            json.loads(line)["id"]
+            for line in (EXAMPLES / plan["scenario"] / "held-out.jsonl").read_text().splitlines()
+        ]
+        assert len(models) == 4
+        for model in models:
+            assert model.closed.is_set()
+            assert all(key not in json.dumps(model.calls) for key in ids)

@@ -229,3 +229,15 @@ Expand an approved version under **rules**, open **regression tests** and select
 ## Analyst PDF
 
 Choose **analyst pdf** in a completed run for held-out quality metrics, training and held-out counts, review totals, recommendations and a paginated display copy of the selected rule. The report omits original logs and analyst notes. Rule values may still be sensitive. Non-ASCII characters in the appendix are escaped for portable display. Download the original YAML for import.
+
+## Local benchmarks
+
+Open [benchmarks](http://127.0.0.1:8000/#/benchmarks). Select one example, up to four local model aliases and one to five repetitions. The default alias uses the main model. Add trusted ChatML GGUF files at launch with a JSON object, for example:
+
+```sh
+ADV_BENCH_MODELS='{"candidate":"/path/to/local-model.gguf"}' ./start.sh
+```
+
+Use unique lowercase aliases. Only existing files appear. The browser cannot provide model paths. Each trial starts a fresh model, runs the normal fixed-seed pipeline with up to five attempts and measures end-to-end elapsed seconds including load and cleanup. F1 uses held-out counts. Means exclude failed trials and undefined F1 values. Distinct variants compare selection fields and values within one model, ignoring key order and preserving list order. Repeating a fixed seed measures repeatability under these settings.
+
+Trial summaries live in `runs/.benchmarks/` separately from normal analytics. Temporary trial directories are removed after each trial. An interrupted batch retains finished trials. Never use a benchmark you tuned against as an independent validation set.

@@ -17,7 +17,7 @@ from fastapi.responses import JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
-from . import library
+from . import benchmark, library
 from .comparison import RULE_LIMIT, compare
 from .exports import ExportOptions, field_names, final_rule, render
 from .history import RUN_ID, Progress, artifact, details, directory, event_page, summary
@@ -57,6 +57,7 @@ class Worker:
         self.active = None
         self.lock = Lock()
         self.comparing = False
+        self.benchmark = None
 
     @property
     def ready(self):
@@ -66,6 +67,8 @@ class Worker:
 
     def submit(self, incoming: Path, tries: int) -> str:
         with self.lock:
+            if self.benchmark:
+                raise HTTPException(409, "a benchmark is active")
             if self.comparing:
                 raise HTTPException(409, "a rule comparison is active")
             if self.active:
@@ -170,7 +173,7 @@ def create_app(*, root: Path | None = None, model_path: Path | None = None, fact
 
     @app.get("/api/status")
     def status():
-        return {"active": worker.active, "model_ready": worker.ready}
+        return {"active": worker.active, "model_ready": worker.ready, "benchmark": worker.benchmark}
 
     @app.post("/api/preview")
     async def preview(request: Request):
@@ -265,7 +268,7 @@ def create_app(*, root: Path | None = None, model_path: Path | None = None, fact
 
     async def exclusive(task, *args):
         with worker.lock:
-            if worker.active or worker.comparing:
+            if worker.active or worker.comparing or worker.benchmark:
                 raise HTTPException(409, "a run or comparison is active")
             worker.comparing = True
         try:
@@ -332,6 +335,7 @@ def create_app(*, root: Path | None = None, model_path: Path | None = None, fact
             headers={"Content-Disposition": 'attachment; filename="rule.yml"'},
         )
 
+    benchmark.routes(app, worker)
     library.routes(app, root)
 
     if DIST.is_dir():

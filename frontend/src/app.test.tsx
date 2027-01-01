@@ -1,3 +1,4 @@
+import { Benchmarks } from "./Benchmarks"
 import { Analytics, quality } from "./Analytics"
 import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
@@ -473,4 +474,33 @@ it("keeps empty history free of invented scores", async () => {
   await act(async () => root.render(<Analytics />))
   expect(container.textContent).toContain("no completed runs")
   expect(container.querySelector("table,.gauge")).toBeNull()
+})
+
+it("separates benchmark failures from successful trials", async () => {
+  vi.stubGlobal("fetch", () =>
+    read({
+      models: ["a"],
+      scenarios: ["example"],
+      unreadable: 0,
+      batches: [
+        {
+          models: ["a"],
+          scenario: "example",
+          repeats: 3,
+          started: "2026-01-01",
+          status: "partial",
+          trials: [
+            { model: "a", seconds: 10, variant: 1, counts: scores },
+            { model: "a", seconds: 4, variant: 1, counts: scores },
+            { model: "a", seconds: 2, error: "invalid draft" },
+          ],
+        },
+      ],
+    }),
+  )
+  await act(async () => root.render(<Benchmarks busy={false} />))
+  expect(container.textContent).toContain("2 successful / 1 failed")
+  expect(container.textContent).toContain("mean time 7.00s")
+  expect(container.textContent).toContain("distinct selections 1")
+  expect(container.textContent).toContain("invalid draft")
 })

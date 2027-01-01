@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 
-export type Status = { active: string | null; model_ready: boolean }
+export type Status = { benchmark?: string | null; active: string | null; model_ready: boolean }
 export type Outcome = "detected" | "missed" | "flagged" | "benign_clear"
 export type Counts = Record<Outcome, number>
 export type Attempt = {

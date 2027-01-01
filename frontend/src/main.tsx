@@ -7,6 +7,7 @@ import { type Status, useApi } from "./api"
 import { ErrorLine, short } from "./common"
 import { NewRun } from "./NewRun"
 import { LiveRun } from "./LiveRun"
+import { Benchmarks } from "./Benchmarks"
 import { Analytics } from "./Analytics"
 import { Library } from "./Library"
 import { History } from "./History"
@@ -17,6 +18,7 @@ function App() {
   const { value: status, error, refresh } = useApi<Status>("/status", 3500)
   const route = hash.match(/^#\/runs\/(\d{8}T\d{6}Z-[0-9a-f]{10})(\/live)?$/)
   const isHome = hash === "#/" || !hash
+  const bench = hash === "#/benchmarks"
   const rules = hash === "#/rules"
   const isAnalytics = hash === "#/analytics"
   const isLibrary = hash === "#/examples"
@@ -45,7 +47,9 @@ function App() {
                 ? "analytics"
                 : rules
                   ? "rule library"
-                  : "history") + " / adv-detection"
+                  : bench
+                    ? "benchmarks"
+                    : "history") + " / adv-detection"
   }, [hash])
   return (
     <div className="shell">
@@ -69,6 +73,9 @@ function App() {
           <a href="#/rules" aria-current={rules ? "page" : undefined}>
             rules
           </a>
+          <a href="#/benchmarks" aria-current={bench ? "page" : undefined}>
+            benchmarks
+          </a>
         </nav>
       </header>
       <main tabIndex={-1} key={isIntake ? "intake" : hash}>
@@ -78,7 +85,14 @@ function App() {
             [@] running / {short(status.active)} <span>[ open ]</span>
           </a>
         )}
-        {isIntake ? (
+        {status?.benchmark && !bench && (
+          <a className="busy" href="#/benchmarks">
+            [@] benchmark running [ open ]
+          </a>
+        )}
+        {bench ? (
+          <Benchmarks busy={!!status?.benchmark} />
+        ) : isIntake ? (
           <NewRun status={status} library={isLibrary} />
         ) : hash === "#/history" ? (
           <History active={status?.active} />
@@ -101,7 +115,9 @@ function App() {
         <span>
           local model / {status ? (status.model_ready ? "configured" : "unavailable") : "--"}
         </span>
-        <span>worker / {status ? (status.active ? "busy" : "idle") : "--"}</span>
+        <span>
+          worker / {status ? (status.active || status.benchmark ? "busy" : "idle") : "--"}
+        </span>
       </footer>
     </div>
   )
