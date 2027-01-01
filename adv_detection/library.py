@@ -9,6 +9,7 @@ from typing import Annotated
 from fastapi import HTTPException, Request
 from pydantic import Field, TypeAdapter, field_validator
 
+from .comparison import compare
 from .evaluator import Sigma
 from .exports import final_rule
 from .history import RUN_ID, artifact, directory
@@ -118,6 +119,22 @@ def approve(root: Path, item: Approval):
         except OSError:
             raise HTTPException(500, "could not save the rule") from None
         return version
+
+
+class Suite(StrictModel):
+    runs: list[str] = Field(min_length=1, max_length=10)
+
+
+def regression(root: Path, name: str, number: int, suite: Suite):
+    raw = lookup(root, name, number).rule.yaml().encode()
+    results = []
+    for run in dict.fromkeys(suite.runs):
+        try:
+            data = compare(directory(root, run), raw, regression=True)
+            results.append({"run": run, "training": data["training"], "held_out": data["held_out"]})
+        except HTTPException as exc:
+            results.append({"run": run, "error": exc.detail})
+    return results
 
 
 def routes(app, root):

@@ -19,7 +19,9 @@ def _logs(path: Path) -> list[Record]:
     return load_records(path)
 
 
-def _compare_split(path: Path, counts: dict, rows: list[Record], compiled: dict) -> dict:
+def _compare_split(
+    path: Path, counts: dict, rows: list[Record], compiled: dict, regression: bool
+) -> dict:
     saved = Score.model_validate_json(artifact(path, LOG_LIMIT))
     detected, missed, flagged = set(saved.detected), set(saved.missed), set(saved.flagged)
     malicious = {row.id for row in rows if row.label == "malicious"}
@@ -34,6 +36,17 @@ def _compare_split(path: Path, counts: dict, rows: list[Record], compiled: dict)
         raise HTTPException(422, "recorded scores and event labels disagree")
 
     baseline = evaluate(compiled, rows)
+    if regression:
+        losses = sorted(detected - set(baseline.detected))
+        additions = sorted(set(baseline.flagged) - flagged)
+        return {
+            "original": counts,
+            "candidate": baseline.counts(),
+            "new_misses": len(losses),
+            "new_flags": len(additions),
+            "miss_ids": losses[:10],
+            "flag_ids": additions[:10],
+        }
     final_hits = detected | flagged
     baseline_hits = set(baseline.detected) | set(baseline.flagged)
     # Offsets refer to the unfiltered events endpoint, so the browser can inspect
@@ -45,7 +58,7 @@ def _compare_split(path: Path, counts: dict, rows: list[Record], compiled: dict)
     return {"final": counts, "baseline": baseline.counts(), **changes}
 
 
-def compare(folder: Path, raw: bytes) -> dict:
+def compare(folder: Path, raw: bytes, *, regression: bool = False) -> dict:
     report = summary(folder, None)
     if report["status"] != "complete":
         raise HTTPException(409, "choose a completed run")
@@ -73,10 +86,10 @@ def compare(folder: Path, raw: bytes) -> dict:
                 ]
             ),
             "training": _compare_split(
-                attempt / "training.json", report["training"], training, compiled
+                attempt / "training.json", report["training"], training, compiled, regression
             ),
             "held_out": _compare_split(
-                folder / "held-out.json", report["held_out"], held, compiled
+                folder / "held-out.json", report["held_out"], held, compiled, regression
             ),
         }
     except RuleError as exc:

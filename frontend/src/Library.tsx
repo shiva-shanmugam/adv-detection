@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react"
 import { api, useApi } from "./api"
+import { Regression } from "./Regression"
 import { ErrorLine, Loading, time } from "./common"
 
 type Entry = {
@@ -193,6 +194,7 @@ export function Library() {
               </a>
             </div>
             <pre className="plain">{v.yaml}</pre>
+            <Regression name={v.name} version={v.version} />
           </div>
         </details>
       ))}

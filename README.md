@@ -221,3 +221,7 @@ In a completed run, open **approve final rule for library**. Give the rule a sho
 During approval, select optional MITRE ATT&CK® techniques supported by evidence. Search the library by ID, technique or tactic. These annotations stay with the version, outside the executable YAML and model. Leave a mapping blank when the logs do not establish the behavior.
 
 The offline subset references MITRE's [email forwarding](https://attack.mitre.org/techniques/T1114/003/), [account manipulation](https://attack.mitre.org/techniques/T1098/), [additional cloud roles](https://attack.mitre.org/techniques/T1098/003/), [group membership](https://attack.mitre.org/techniques/T1098/007/), [local accounts](https://attack.mitre.org/techniques/T1136/001/), [SharePoint](https://attack.mitre.org/techniques/T1213/002/), [cloud account transfer](https://attack.mitre.org/techniques/T1537/) and [cloud storage](https://attack.mitre.org/techniques/T1567/002/) entries.
+
+## Regression testing
+
+Expand an approved version under **rules**, open **regression tests** and select up to ten historical runs with retained logs. Each split compares the candidate with the original winner on that dataset. Any previously detected malicious event lost or newly flagged benign event is a regression, even if another improvement offsets it. Results show the first ten affected IDs per category. Missing files and incompatible schemas are errors. Results are transient. Reusing a held-out split for tuning makes it a regression dataset. Reserve fresh data for independent evaluation.

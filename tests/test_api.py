@@ -536,3 +536,22 @@ def test_techniques_are_optional_and_validated(client):
     assert client.post("/api/library", json={**item, "techniques": ["unknown"]}).status_code == 422
     assert client.post("/api/library", json={**item, "techniques": ["T1098"]}).status_code == 201
     assert "privilege escalation" in client.get("/api/library").json()[0]["mappings"][0]
+
+
+def test_regression_on_saved_runs(client, model):
+    first = start(client, tries=1)
+    finish(client, first)
+    model.answers = iter([FACTS, FIRST, SECOND])
+    second = start(client)
+    finish(client, second)
+    before = json.dumps(model.calls)
+    item = {"name": "v", "run": first.split("/")[-1], "tags": [], "previous": 0}
+    client.post("/api/library", json=item).raise_for_status()
+    url = "/api/library/v/1/regression"
+    result = client.post(url, json={"runs": [item["run"], second.split("/")[-1], "missing"]}).json()
+    assert result[0]["training"]["new_misses"] == 0
+    assert result[1]["held_out"]["miss_ids"] == ["h2"]
+    assert result[1]["held_out"]["flag_ids"] == ["h3"]
+    assert "error" in result[2]
+    assert client.post(url, json={"runs": []}).status_code == 422
+    assert json.dumps(model.calls) == before

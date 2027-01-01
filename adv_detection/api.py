@@ -255,12 +255,20 @@ def create_app(*, root: Path | None = None, model_path: Path | None = None, fact
             if len(body) + len(chunk) > RULE_LIMIT:
                 raise HTTPException(413, "baseline exceeds 64 KiB")
             body.extend(chunk)
+        return await exclusive(compare, folder, bytes(body))
+
+    @app.post("/api/library/{name}/{number}/regression")
+    async def regression(name: str, number: int, request: Request):
+        suite = await library.payload(request, library.Suite)
+        return await exclusive(library.regression, root, name, number, suite)
+
+    async def exclusive(task, *args):
         with worker.lock:
             if worker.active or worker.comparing:
                 raise HTTPException(409, "a run or comparison is active")
             worker.comparing = True
         try:
-            return await run_in_threadpool(compare, folder, bytes(body))
+            return await run_in_threadpool(task, *args)
         finally:
             with worker.lock:
                 worker.comparing = False
