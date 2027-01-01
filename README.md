@@ -1,21 +1,19 @@
-# Local Sigma evaluations
+# Local Sigma evaluations · v1.0.0
 
 Draft and test a single-event Sigma rule against previously recorded JSONL. The evaluator uses pySigma and Zircolite in Python. Drafting uses a local ChatML GGUF file through llama.cpp. No model server, external inference API, log collection, or traffic generation is involved.
 
-[Setup](#setup) · [Start the web app](#start-the-web-app) · [Example library](#example-library) · [Screenshots](#screenshots) · [CLI](#cli) · [Input format](#input-contract)
+[Release notes](RELEASE.md) · [Setup](#setup) · [Start the web app](#start-the-web-app) · [Example library](#example-library) · [Screenshots](#screenshots) · [CLI](#cli) · [Input format](#input-contract)
 
 ## Setup
 
 Use Python 3.12, a C/C++ toolchain for the native dependencies and Node.js 22.12 or newer with npm for the web app. Run commands from the repository root. Installation downloads packages, including a pinned, hash-checked Zircolite release. Evaluation and drafting work offline after setup.
 
 ```sh
-python3.12 -m venv .venv
+./setup.sh
 source .venv/bin/activate
-python -m pip install -e '.[dev,llm]'
-npm --prefix frontend ci
 ```
 
-For evaluation, history and tests without local inference, install `'.[dev]'` instead. The CLI works without Node.js.
+For evaluation, history and tests without local inference, use `./setup.sh --no-llm`. The CLI works without Node.js.
 
 ## Start the web app
 
@@ -201,6 +199,10 @@ The supported shape is shown in [the baseline](examples/baseline.yml). Use one n
 Advisories, log text and model outputs are untrusted. The model gets JSON data separate from fixed instructions with ChatML delimiters escaped. It has no tools. Untrusted text may still bias a rule. Python validates a restricted schema, checks fields against training and supplies the fixed condition. Hand-written YAML uses a restricted safe loader. Arbitrary SQL, regex modifiers, custom transforms, and correlation rules are outside this interface. Zircolite ingests bound values, then executes the pySigma conversion in query-only mode.
 
 ## Verification
+
+Run `./verify.sh` to check Python, React, the production build, package versions and a local HTTP smoke test. The same checks run on pull requests and pushes to main. A matching version tag triggers the release job after verification. It publishes a tracked-source archive and checksum without local models, logs or credentials.
+
+To run individual checks, activate the virtual environment first.
 
 ```sh
 python -m pytest -q
