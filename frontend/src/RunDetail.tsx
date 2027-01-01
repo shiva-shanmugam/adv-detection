@@ -386,9 +386,16 @@ export function RunDetail({ id, active }: { id: string; active?: string | null }
           </span>
         </h1>
         {d.rule && (
-          <a className="outline" href={"/api/runs/" + id + "/rule"} download="rule.yml">
-            [ download rule.yml ]
-          </a>
+          <div className="flex-line">
+            {d.status === "complete" && (
+              <a className="outline" href={"/api/runs/" + id + "/report.pdf"} download>
+                [ analyst pdf ]
+              </a>
+            )}
+            <a className="outline" href={"/api/runs/" + id + "/rule"} download="rule.yml">
+              [ download rule.yml ]
+            </a>
+          </div>
         )}
       </div>
       <p className="subtitle">

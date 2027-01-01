@@ -22,6 +22,7 @@ from .comparison import RULE_LIMIT, compare
 from .exports import ExportOptions, field_names, final_rule, render
 from .history import RUN_ID, Progress, artifact, details, directory, event_page, summary
 from .model import LocalModel
+from .report import pdf
 from .reviews import Change, attach_reviews, update_review
 from .run import new_folder, run, save
 from .uploads import FILES, receive_files
@@ -312,6 +313,15 @@ def create_app(*, root: Path | None = None, model_path: Path | None = None, fact
             return render(rule, options)
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from None
+
+    @app.get("/api/runs/{run_id}/report.pdf")
+    def report_pdf(run_id: str):
+        data = pdf(directory(root, run_id))
+        return Response(
+            data,
+            media_type="application/pdf",
+            headers={"Content-Disposition": f'attachment; filename="assessment-{run_id}.pdf"'},
+        )
 
     @app.get("/api/runs/{run_id}/rule")
     def download(run_id: str):

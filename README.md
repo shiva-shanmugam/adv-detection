@@ -225,3 +225,7 @@ The offline subset references MITRE's [email forwarding](https://attack.mitre.or
 ## Regression testing
 
 Expand an approved version under **rules**, open **regression tests** and select up to ten historical runs with retained logs. Each split compares the candidate with the original winner on that dataset. Any previously detected malicious event lost or newly flagged benign event is a regression, even if another improvement offsets it. Results show the first ten affected IDs per category. Missing files and incompatible schemas are errors. Results are transient. Reusing a held-out split for tuning makes it a regression dataset. Reserve fresh data for independent evaluation.
+
+## Analyst PDF
+
+Choose **analyst pdf** in a completed run for held-out quality metrics, training and held-out counts, review totals, recommendations and a paginated display copy of the selected rule. The report omits original logs and analyst notes. Rule values may still be sensitive. Non-ASCII characters in the appendix are escaped for portable display. Download the original YAML for import.

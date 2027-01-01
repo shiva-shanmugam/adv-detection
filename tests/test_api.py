@@ -555,3 +555,31 @@ def test_regression_on_saved_runs(client, model):
     assert "error" in result[2]
     assert client.post(url, json={"runs": []}).status_code == 422
     assert json.dumps(model.calls) == before
+
+
+def test_analyst_report(client, model):
+    from io import BytesIO
+
+    from pypdf import PdfReader
+
+    url = start(client, tries=1)
+    finish(client, url)
+    client.post(
+        url + "/reviews",
+        json={
+            "event_id": "h3",
+            "decision": {"status": "exception", "note": "PRIVATE_APPROVAL"},
+            "previous": None,
+        },
+    ).raise_for_status()
+    calls = json.dumps(model.calls)
+    response = client.get(url + "/report.pdf")
+    assert response.headers["content-type"] == "application/pdf"
+    pages = PdfReader(BytesIO(response.content)).pages
+    assert len(pages) == 2
+    text = pages[0].extract_text()
+    assert "missed 1 of 2 malicious events" in text
+    assert "Business exceptions  1" in text and "50.0%" in text
+    assert "PRIVATE_APPROVAL" not in text and "Items" not in text
+    assert "Action: Export" in pages[1].extract_text()
+    assert json.dumps(model.calls) == calls

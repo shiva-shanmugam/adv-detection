@@ -9,6 +9,7 @@ description = "Offline Sigma drafting and evaluation on labelled JSONL"
 requires-python = ">=3.12,<3.15"
 dependencies = [
   "pydantic>=2.10,<3",
+  "reportlab>=4.2,<5",
   "PyYAML>=6,<7",
   "pysigma==2.5.0",
   "pysigma-backend-sqlite==2.3.0",
@@ -20,7 +21,7 @@ dependencies = [
 
 [project.optional-dependencies]
 llm = ["llama-cpp-python==0.3.38"]
-dev = ["pytest>=8", "ruff>=0.14", "httpx2>=2,<3"]
+dev = ["pypdf>=5,<7", "pytest>=8", "ruff>=0.14", "httpx2>=2,<3"]
 
 [project.scripts]
 adv-detection = "adv_detection.__main__:main"
