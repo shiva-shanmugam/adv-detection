@@ -509,3 +509,20 @@ def test_export_uses_only_completed_final_rule(client, tmp_path, model):
     path.unlink()
     path.symlink_to(folder / "attempt-02" / "rule.yml")
     assert client.get(endpoint).status_code == 404
+
+
+def test_library_versions(client, tmp_path):
+    url = start(client)
+    finish(client, url)
+    item = {"run": url.split("/")[-1], "name": "vault", "tags": ["test", "local"], "previous": 0}
+    assert client.post("/api/library", json=item).status_code == 201
+    assert client.post("/api/library", json=item).status_code == 409
+    assert client.post("/api/library", json={**item, "previous": 1, "tags": []}).status_code == 201
+    rows = client.get("/api/library").json()
+    assert [v["version"] for v in rows] == [2, 1]
+    assert rows[1]["tags"] == ["local", "test"]
+    assert client.get("/api/library/vault/1").text == client.get(url + "/rule").text
+    assert client.post("/api/library", json={**item, "name": "../bad"}).status_code == 422
+    assert client.get("/api/library/vault/3").status_code == 404
+    (tmp_path / "runs" / "library.json").write_text("bad")
+    assert client.get("/api/library").status_code == 422

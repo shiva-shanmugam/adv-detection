@@ -211,3 +211,7 @@ npm --prefix frontend run build
 ```
 
 The Python tests run real pySigma and Zircolite with scripted model replies. They check CLI and API parity, held-out isolation, uploads, concurrency, failures and legacy results. The React tests use Vitest and jsdom for motion preferences, keyboard navigation, literal text rendering and missing results. The tests need no model weights.
+
+## Approved rules
+
+In a completed run, open **approve final rule for library**. Give the rule a short name and optional tags. Reuse the name to append a version. [Rules](http://127.0.0.1:8000/#/rules) searches every approved snapshot and offers YAML downloads and source links. Approvals are local analyst decisions, independent of event reviews. Back up the private `library.json` under the run root along with your runs.

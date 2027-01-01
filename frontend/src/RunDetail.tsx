@@ -1,5 +1,6 @@
 import { useState, type KeyboardEvent } from "react"
 import { useApi, type Detail, type LogPage, type Outcome } from "./api"
+import { Approval } from "./Library"
 import { RuleExport } from "./RuleExport"
 import { Comparison } from "./Comparison"
 import { AnalystReview, statusLabels } from "./AnalystReview"
@@ -430,6 +431,7 @@ export function RunDetail({ id, active }: { id: string; active?: string | null }
       {d.status === "complete" && d.selected_attempt && d.rule && (
         <RuleExport run={id} attempt={d.selected_attempt} />
       )}
+      {d.status === "complete" && d.rule && <Approval run={id} />}
       {(d.held_out || d.attempts.some((a) => a.training)) && <Events detail={d} />}
       {facts && (
         <section>
