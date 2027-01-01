@@ -1509,3 +1509,37 @@ nav a {
     grid-template-columns: repeat(2, 1fr);
   }
 }
+.import-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 18px 0;
+  font-size: 14px;
+}
+.map-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 14px;
+  margin-top: 14px;
+}
+.map-grid label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.map-grid input,
+.import-row select {
+  padding: 8px;
+  background: black;
+  border: 1px solid var(--line);
+  min-width: 0;
+}
+.import-row {
+  border-top: 1px dashed var(--line);
+  padding: 16px 0;
+  font-size: 14px;
+}
+.import-row .plain {
+  margin-top: 12px;
+  max-height: 14rem;
+}

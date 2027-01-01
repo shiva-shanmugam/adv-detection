@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState, type FormEvent } from "react"
 import { api, ApiError, type Status } from "./api"
 import { ErrorLine, Heading, Loading } from "./common"
 import type { Example } from "./examples"
+import { LogImport } from "./LogImport"
 import Globe from "./Globe"
 
 const ExampleLibrary = lazy(() => import("./ExampleLibrary"))
@@ -22,6 +23,7 @@ function form(files: Files) {
 }
 
 export function NewRun({ status, library }: { status?: Status; library?: boolean }) {
+  const [importing, setImporting] = useState(false)
   const [files, setFiles] = useState<Files>({})
   const [exampleTitle, setExampleTitle] = useState("")
   const [preview, setPreview] = useState<Preview>({})
@@ -112,6 +114,16 @@ export function NewRun({ status, library }: { status?: Status; library?: boolean
       </Suspense>
     )
   }
+  if (importing)
+    return (
+      <LogImport
+        cancel={() => setImporting(false)}
+        apply={(training, held_out) => {
+          select({ ...files, training, held_out }, "training")
+          setImporting(false)
+        }}
+      />
+    )
   const selected = preview[tab]
   return (
     <>
@@ -124,6 +136,11 @@ export function NewRun({ status, library }: { status?: Status; library?: boolean
             </span>
           </h1>
           <p className="subtitle">draft and test a sigma rule against labelled logs.</p>
+          <div className="import-actions">
+            <button disabled={starting} onClick={() => setImporting(true)}>
+              [ import logs ]
+            </button>
+          </div>
           <form onSubmit={launch}>
             <div className="input-heading">
               <Heading>input files</Heading>

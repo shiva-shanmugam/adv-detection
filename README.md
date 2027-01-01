@@ -243,3 +243,11 @@ ADV_BENCH_MODELS='{"candidate":"/path/to/local-model.gguf"}' ./start.sh
 Use unique lowercase aliases. Only existing files appear. The browser cannot provide model paths. Each trial starts a fresh model, runs the normal fixed-seed pipeline with up to five attempts and measures end-to-end elapsed seconds including load and cleanup. F1 uses held-out counts. Means exclude failed trials and undefined F1 values. Distinct variants compare selection fields and values within one model, ignoring key order and preserving list order. Repeating a fixed seed measures repeatability under these settings.
 
 Trial summaries live in `runs/.benchmarks/` separately from normal analytics. Temporary trial directories are removed after each trial. An interrupted batch retains finished trials. Never use a benchmark you tuned against as an independent validation set.
+
+## Import recorded logs
+
+Choose **import logs** on New Run. Select one UTF-8 JSON array, JSONL, CloudTrail `Records` file, Microsoft 365 CSV (including JSON in `AuditData`), Linux audit key/value log or binary Windows EVTX. Use up to 8 MiB, 10,000 events, 128 fields per event, 256 fields overall and 24 MiB of expanded preview data. Unsupported records stop import. Nested objects use dotted paths, arrays become JSON text, and fractional numbers and out-of-range integers become text.
+
+Review the mapping and clear unwanted fields. Label the events and set a training count. The initial split uses file order, approximately 80% for training. Existing JSON split markers must agree with the boundary and related Linux audit records must stay together. Confirm the labels before applying. Keep both splits nonempty. Check for duplicates and related events before choosing a boundary. A single record can be inspected but cannot form two splits.
+
+The wizard reads the original file without modifying it. Keep that file and download the optional manifest for its SHA-256, record positions, field mapping and label decisions. The app saves the resulting JSONL only when a run starts. Imports never start a run automatically.

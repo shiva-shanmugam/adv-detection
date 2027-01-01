@@ -17,7 +17,7 @@ from fastapi.responses import JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
-from . import benchmark, library
+from . import benchmark, imports, library
 from .comparison import RULE_LIMIT, compare
 from .exports import ExportOptions, field_names, final_rule, render
 from .history import RUN_ID, Progress, artifact, details, directory, event_page, summary
@@ -337,6 +337,7 @@ def create_app(*, root: Path | None = None, model_path: Path | None = None, fact
 
     benchmark.routes(app, worker)
     library.routes(app, root)
+    imports.routes(app)
 
     if DIST.is_dir():
         app.mount("/", StaticFiles(directory=DIST, html=True))

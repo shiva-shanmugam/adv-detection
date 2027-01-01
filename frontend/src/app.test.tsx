@@ -504,3 +504,44 @@ it("separates benchmark failures from successful trials", async () => {
   expect(container.textContent).toContain("distinct selections 1")
   expect(container.textContent).toContain("invalid draft")
 })
+
+it("requires analyst verification and passes only the two labelled splits to preview", async () => {
+  const requests: { url: string; body: FormData }[] = []
+  vi.stubGlobal("fetch", (url: string, options: RequestInit) => {
+    requests.push({ url, body: options.body as FormData })
+    if (url.includes("/import/"))
+      return read({
+        source: "jsonl",
+        columns: { Action: "Action" },
+        rows: [
+          { id: "a", label: "malicious", position: 1, event: { Action: "9223372036854775807" } },
+          { id: "b", label: "", position: 2, event: { Action: JSON.stringify(sample) } },
+        ],
+      })
+    return read({ training: { text: "training" }, held_out: { text: "held" } })
+  })
+  await act(async () => root.render(<NewRun />))
+  act(() => container.querySelector<HTMLButtonElement>(".import-actions button")!.click())
+  const file = container.querySelector('input[type="file"]')!
+  Object.defineProperty(file, "files", { value: [new File(["local"], "input.jsonl")] })
+  await act(async () => file.dispatchEvent(new Event("change", { bubbles: true })))
+  const check = container.querySelector<HTMLInputElement>('input[type="checkbox"]')!
+  expect(check.disabled).toBe(true)
+  const label =
+    container.querySelector<HTMLSelectElement>(".import-row:last-of-type select") ??
+    container.querySelectorAll<HTMLSelectElement>(".import-row select")[1]
+  act(() => {
+    label.value = "benign"
+    label.dispatchEvent(new Event("change", { bubbles: true }))
+  })
+  expect(container.querySelector("strong")).toBeNull()
+  act(() => check.click())
+  await act(async () =>
+    container.querySelector<HTMLButtonElement>("section button.outline:enabled:last-child")!.click(),
+  )
+  expect(requests.map((r) => r.url)).toEqual(["/api/import/logs/jsonl", "/api/preview"])
+  const files = await uploadContents(requests[1].body)
+  expect(files.training).toContain("9223372036854775807")
+  expect(files.training).not.toContain(sample)
+  expect(JSON.parse(files.held_out).label).toBe("benign")
+})
