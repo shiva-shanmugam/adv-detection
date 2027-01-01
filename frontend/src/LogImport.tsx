@@ -6,11 +6,18 @@ type Row = {
   position: number
   id: string
   event: Record<string, string>
+  converted: Record<string, string>
   label: string
   group?: string
   split?: string
 }
-type Data = { source: string; sha256: string; columns: Record<string, string>; rows: Row[] }
+type Data = {
+  source: string
+  sha256: string
+  columns: Record<string, string>
+  normalized: Record<string, string>
+  rows: Row[]
+}
 type Props = { cancel: () => void; apply: (training: File, held: File) => void }
 const sources = [
   ["jsonl", "generic / jsonl"],
@@ -45,16 +52,21 @@ function mappingError(columns: Data["columns"]) {
   return names.length ? "" : "keep at least one field"
 }
 
-function eventText(row: Row, columns: Data["columns"]) {
+function eventText(row: Row, columns: Data["columns"], normalized?: Data["columns"]) {
   const fields = Object.entries(row.event)
     .filter(([key]) => columns[key])
-    .map(([key, value]) => JSON.stringify(columns[key]) + ":" + value)
+    .map(([key, value]) => {
+      const useConverted = normalized?.[key] === columns[key] && Object.hasOwn(row.converted, key)
+      return JSON.stringify(columns[key]) + ":" + (useConverted ? row.converted[key] : value)
+    })
   return "{" + fields.join(",") + "}"
 }
 
 function Review({ data, apply }: { data: Data; apply: Props["apply"] }) {
   const { rows } = data
-  const [columns, setColumns] = useState(data.columns)
+  const [standard, setStandard] = useState(true)
+  const [columns, setColumns] = useState(data.normalized)
+  const normalized = standard ? data.normalized : undefined
   const [labels, setLabels] = useState(rows.map((r) => r.label))
   const [offset, setOffset] = useState(0)
   const firstHeld = rows.findIndex((r) => r.split === "held_out")
@@ -84,7 +96,7 @@ function Review({ data, apply }: { data: Data; apply: Props["apply"] }) {
   function finish() {
     const lines: string[] = []
     for (const [i, r] of rows.entries()) {
-      const event = eventText(r, columns)
+      const event = eventText(r, columns, normalized)
       if (event === "{}") {
         setError("no fields retained at record " + r.position)
         return
@@ -108,6 +120,13 @@ function Review({ data, apply }: { data: Data; apply: Props["apply"] }) {
     const content = {
       source: data.source,
       sha256: data.sha256,
+      profile: standard ? "standard-v1" : "source",
+      conversions: standard
+        ? Object.keys(columns).filter(
+            (k) =>
+              columns[k] === data.normalized[k] && rows.some((r) => Object.hasOwn(r.converted, k)),
+          )
+        : [],
       columns,
       records: rows.map(({ id, position }, i) => ({
         position,
@@ -132,6 +151,28 @@ function Review({ data, apply }: { data: Data; apply: Props["apply"] }) {
         <p>
           {rows.length} records / {Object.keys(columns).length} source fields
         </p>
+        <div className="tools">
+          <label>
+            field profile
+            <select
+              value={standard ? "standard" : "source"}
+              onChange={(e) => {
+                const enabled = e.target.value === "standard"
+                update()
+                setStandard(enabled)
+                setColumns(enabled ? data.normalized : data.columns)
+              }}
+            >
+              <option value="standard">standard / v1</option>
+              <option value="source">source / safe names</option>
+            </select>
+          </label>
+          <p className="note">
+            standard maps known fields, converts explicit times to utc, numeric event ids to text
+            and common outcomes to success or failure. renaming a field keeps its source value.
+            switching profiles resets edits.
+          </p>
+        </div>
         <details className="comparison">
           <summary>field mapping / clear a destination to omit it</summary>
           <p className="note">
@@ -224,7 +265,19 @@ function Review({ data, apply }: { data: Data; apply: Props["apply"] }) {
                   <option value="malicious">malicious</option>
                 </select>
               </div>
-              <pre className="plain">{eventText(r, columns)}</pre>
+              {issue ? (
+                <p className="note">resolve mapping to preview output</p>
+              ) : (
+                <pre className="plain">{eventText(r, columns, normalized)}</pre>
+              )}
+              <details>
+                <summary>source fields / record {r.position}</summary>
+                <pre className="plain">
+                  {Object.entries(r.event)
+                    .map(([key, v]) => key + " = " + v)
+                    .join("\n")}
+                </pre>
+              </details>
             </div>
           )
         })}

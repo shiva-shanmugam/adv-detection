@@ -13,6 +13,7 @@ from fastapi import HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 
 from .inputs import RESERVED, unique_keys
+from .normalization import convert, destination
 
 Source = Literal["json", "jsonl", "cloudtrail", "m365", "audit", "evtx"]
 MAX_INPUT = 8 * 1024**2
@@ -159,11 +160,14 @@ def import_logs(source: Source, raw: bytes):
             if not isinstance(key, str) or not re.fullmatch(r"[a-zA-Z0-9_.:@-]{1,128}", key):
                 key = f"{source}-{position}"
             event = {}
+            converted = {}
             for path, literal in flatten(item):
                 if path.lower() in ("label", "split"):
                     continue
                 columns.setdefault(path, field_name(path))
                 event[path] = literal
+                if (new := convert(source, path, literal)) != literal:
+                    converted[path] = new
                 if len(event) > 128 or len(columns) > 256:
                     raise HTTPException(
                         422, f"too many fields at record {position} (128 per event, 256 per file)"
@@ -175,6 +179,7 @@ def import_logs(source: Source, raw: bytes):
                 "split": assigned,
                 "id": key,
                 "event": event,
+                "converted": converted,
                 "label": label if label in ("benign", "malicious") else "",
             }
             if source == "audit":
@@ -191,6 +196,7 @@ def import_logs(source: Source, raw: bytes):
             "source": source,
             "sha256": hashlib.sha256(raw).hexdigest(),
             "columns": columns,
+            "normalized": {path: field_name(destination(source, path)) for path in columns},
             "rows": rows,
         }
     except (

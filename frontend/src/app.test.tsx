@@ -513,9 +513,22 @@ it("requires analyst verification and passes only the two labelled splits to pre
       return read({
         source: "jsonl",
         columns: { Action: "Action" },
+        normalized: { Action: "EventID" },
         rows: [
-          { id: "a", label: "malicious", position: 1, event: { Action: "9223372036854775807" } },
-          { id: "b", label: "", position: 2, event: { Action: JSON.stringify(sample) } },
+          {
+            id: "a",
+            label: "malicious",
+            position: 1,
+            converted: { Action: JSON.stringify("9223372036854775807") },
+            event: { Action: "9223372036854775807" },
+          },
+          {
+            id: "b",
+            label: "",
+            position: 2,
+            converted: {},
+            event: { Action: JSON.stringify(sample) },
+          },
         ],
       })
     return read({ training: { text: "training" }, held_out: { text: "held" } })
@@ -536,12 +549,30 @@ it("requires analyst verification and passes only the two labelled splits to pre
   })
   expect(container.querySelector("strong")).toBeNull()
   act(() => check.click())
+  const profile = container.querySelector<HTMLSelectElement>(
+    "section .tools select:has(option[value=standard])",
+  )!
+  function switchProfile(value: string) {
+    act(() => {
+      profile.value = value
+      profile.dispatchEvent(new Event("change", { bubbles: true }))
+    })
+  }
+  switchProfile("source")
+  expect(check.checked).toBe(false)
+  expect(container.querySelector(".import-row pre")?.textContent).toBe(
+    '{"Action":9223372036854775807}',
+  )
+  switchProfile("standard")
+  act(() => check.click())
   await act(async () =>
-    container.querySelector<HTMLButtonElement>("section button.outline:enabled:last-child")!.click(),
+    container
+      .querySelector<HTMLButtonElement>("section button.outline:enabled:last-child")!
+      .click(),
   )
   expect(requests.map((r) => r.url)).toEqual(["/api/import/logs/jsonl", "/api/preview"])
   const files = await uploadContents(requests[1].body)
-  expect(files.training).toContain("9223372036854775807")
+  expect(JSON.parse(files.training).event).toEqual({ EventID: "9223372036854775807" })
   expect(files.training).not.toContain(sample)
   expect(JSON.parse(files.held_out).label).toBe("benign")
 })

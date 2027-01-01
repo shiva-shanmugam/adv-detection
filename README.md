@@ -251,3 +251,11 @@ Choose **import logs** on New Run. Select one UTF-8 JSON array, JSONL, CloudTrai
 Review the mapping and clear unwanted fields. Label the events and set a training count. The initial split uses file order, approximately 80% for training. Existing JSON split markers must agree with the boundary and related Linux audit records must stay together. Confirm the labels before applying. Keep both splits nonempty. Check for duplicates and related events before choosing a boundary. A single record can be inspected but cannot form two splits.
 
 The wizard reads the original file without modifying it. Keep that file and download the optional manifest for its SHA-256, record positions, field mapping and label decisions. The app saves the resulting JSONL only when a run starts. Imports never start a run automatically.
+
+### Automatic field normalization
+
+The default **standard / v1** profile maps known paths to common names. For example, CloudTrail `eventName`, Microsoft 365 `AuditData.Operation`, Linux audit `type` and generic `event.action` become `Action`. Windows `System.EventID` becomes `EventID` and Windows event data loses its container prefix. See the [mapping table](adv_detection/normalization.py) for exact aliases.
+
+Each conversion depends only on the source and the individual field. Numeric event IDs become text. Linux audit epoch times and ISO timestamps with explicit offsets become UTC. Known success and failure terms are standardized. Unrecognized values stay unchanged. A common field name does not guarantee identical semantics across providers.
+
+Inspect **source fields** under each record. Resolve duplicate destinations by renaming or omitting a field. A manual rename away from the suggested name keeps the source value. **source / safe names** disables conversions and resets the mapping. The optional manifest lists the profile and converted paths. Direct JSONL uploads bypass normalization.
