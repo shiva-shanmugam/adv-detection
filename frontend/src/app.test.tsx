@@ -357,3 +357,43 @@ it("compares a local baseline, inspects differences and clears stale results", a
   act(() => click("[ clear ]"))
   expect(panel.querySelector("table")).toBeNull()
 })
+
+it("previews only the final rule and discards the query when a mapping changes", async () => {
+  const posts: unknown[] = []
+  vi.stubGlobal("fetch", (url: string, options: RequestInit) => {
+    if (url.endsWith("/export")) {
+      if (options.method === "POST") {
+        posts.push(JSON.parse(String(options.body)))
+        return read({ filename: "rule-splunk.spl", query: sample })
+      }
+      return read({ fields: ["Action"] })
+    }
+    return read({
+      id: "fixture",
+      status: "complete",
+      selected_attempt: 1,
+      rule: "saved",
+      attempts: [],
+      warnings: [],
+    })
+  })
+  await act(async () => root.render(<RunDetail id="fixture" />))
+  const panel = container.querySelector<HTMLDetailsElement>(".rule-export")!
+  await act(async () => {
+    panel.open = true
+    panel.dispatchEvent(new Event("toggle"))
+  })
+  await act(async () => panel.querySelector<HTMLButtonElement>("fieldset button")!.click())
+  expect(posts).toEqual([{ target: "splunk", source: "", mapping: { Action: "Action" } }])
+  expect(panel.querySelector("pre")?.textContent).toBe(sample)
+  expect(panel.querySelector("strong")).toBeNull()
+  const input = panel.querySelector<HTMLInputElement>("input[name=field-0]")!
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+      input,
+      "Operation",
+    )
+    input.dispatchEvent(new Event("input", { bubbles: true }))
+  })
+  expect(panel.querySelector(".export-preview")).toBeNull()
+})

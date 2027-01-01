@@ -472,3 +472,40 @@ def test_compare_rejects_bad_inputs_and_incomplete_artifacts(client, tmp_path):
     assert send(rule).status_code == 422
     log.symlink_to(EXAMPLES / "held-out.jsonl")
     assert send(rule).status_code == 422
+
+
+def test_export_uses_only_completed_final_rule(client, tmp_path, model):
+    url = start(client)
+    finish(client, url)
+    folder = tmp_path / "runs" / url.split("/")[-1]
+    endpoint = url + "/export"
+    calls = json.dumps(model.calls)
+    original = {p: p.read_bytes() for p in folder.rglob("*") if p.is_file()}
+    assert client.get(endpoint).json()["fields"] == ["Action", "Outcome", "Approval"]
+    for target, suffix in [("splunk", "spl"), ("elastic", "json"), ("sentinel", "kql")]:
+        result = client.post(
+            endpoint, json={"target": target, "mapping": {"Action": "Operation"}}
+        ).json()
+        assert result["filename"] == f"rule-{target}.{suffix}"
+        assert "Operation" in result["query"] and "BulkExport" in result["query"]
+        assert "Items" not in result["query"] and "h1" not in result["query"]
+    assert client.post(endpoint, json={"target": "other"}).status_code == 422
+    assert (
+        client.post(endpoint, json={"target": "sentinel", "source": "bad table"}).status_code == 422
+    )
+    assert client.post(endpoint, json={"target": "elastic", "query": "raw"}).status_code == 422
+    assert client.post(endpoint, json={"target": "x" * 8192}).status_code == 413
+    assert (
+        client.post(
+            endpoint, json={"target": "elastic"}, headers={"x-adv-request": "0"}
+        ).status_code
+        == 403
+    )
+    assert calls == json.dumps(model.calls)
+    assert original == {p: p.read_bytes() for p in folder.rglob("*") if p.is_file()}
+    path = folder / "rule.yml"
+    path.write_text("changed")
+    assert client.post(endpoint, json={"target": "elastic"}).status_code == 422
+    path.unlink()
+    path.symlink_to(folder / "attempt-02" / "rule.yml")
+    assert client.get(endpoint).status_code == 404

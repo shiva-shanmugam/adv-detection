@@ -18,6 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
 from .comparison import RULE_LIMIT, compare
+from .exports import ExportOptions, field_names, final_rule, render
 from .history import RUN_ID, Progress, artifact, details, directory, event_page, summary
 from .model import LocalModel
 from .reviews import Change, attach_reviews, update_review
@@ -278,6 +279,30 @@ def create_app(*, root: Path | None = None, model_path: Path | None = None, fact
         except ValueError:
             raise HTTPException(422, "invalid review or note longer than 1000 characters") from None
         return await run_in_threadpool(update_review, folder, attempt, change)
+
+    @app.get("/api/runs/{run_id}/export")
+    def export_fields(run_id: str):
+        return {"fields": field_names(final_rule(directory(root, run_id)))}
+
+    @app.post("/api/runs/{run_id}/export")
+    async def export_query(run_id: str, request: Request):
+        folder = directory(root, run_id)
+        if request.headers.get("content-type", "").split(";")[0] != "application/json":
+            raise HTTPException(415, "expected JSON export options")
+        body = bytearray()
+        async for chunk in request.stream():
+            if len(body) + len(chunk) > 8192:
+                raise HTTPException(413, "export options exceed 8 KiB")
+            body.extend(chunk)
+        try:
+            options = ExportOptions.model_validate_json(body)
+        except ValueError:
+            raise HTTPException(422, "invalid export options") from None
+        rule = await run_in_threadpool(final_rule, folder)
+        try:
+            return render(rule, options)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
 
     @app.get("/api/runs/{run_id}/rule")
     def download(run_id: str):

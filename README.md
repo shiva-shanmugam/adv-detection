@@ -81,6 +81,20 @@ In a completed web run, expand **compare with a baseline** below the held-out sc
 
 Choose the baseline before inspecting held-out results. If you adjust a rule after seeing those results, use a fresh held-out split for an independent assessment.
 
+## Export the final rule
+
+Open a completed run and expand **export final rule**. Select a format, review the destination fields and choose **preview query**. Inspect the plain text before downloading it. Changing the format resets the mappings. Editing a field or source clears the preview. The existing **download rule.yml** action still provides the original Sigma rule.
+
+| Format | Download | Scope and mapping |
+| --- | --- | --- |
+| Splunk SPL | `rule-splunk.spl` | Optionally provide an index. Leaving it blank produces a `\| where` filter for an existing search. String modifiers use [Splunk match](https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/9.4/evaluation-functions/comparison-and-conditional-functions) with escaped literals. |
+| Elasticsearch Query DSL | `rule-elastic.json` | JSON search body without an index. Map strings to exact-value fields such as `action.keyword`. Text modifiers use [wildcard queries](https://www.elastic.co/docs/reference/query-languages/query-dsl/query-dsl-wildcard-query), which may be expensive or disabled. |
+| Microsoft Sentinel KQL | `rule-sentinel.kql` | Optionally provide a table. Leaving it blank produces a pipeline filter. Map fields to columns and check the [Kusto string operators](https://learn.microsoft.com/en-us/kusto/query/datatypes-string-operators?view=microsoft-fabric). |
+
+The converters handle this app's single Sigma selection, with all conditions required and alternatives allowed within each condition. They support equality, contains, startswith and endswith. Field names default to the saved names. Dotted names in KQL refer to literal columns. The app rejects embedded Sigma wildcards, integers outside the portable precision range and Splunk values containing dollar signs or backticks. Use the original Sigma download for unsupported rules.
+
+Only the selected final rule contributes conditions. The export does not include logs, scores, analyst notes or business exceptions. Rule values themselves can contain sensitive information. The app does not contact a SIEM or create an alert. Check local schema, case handling, time range and query behavior in your environment before operational use. The displayed scores come from the original Zircolite evaluation.
+
 ## Screenshots
 
 These screenshots follow a local run with the fictional Orchard Vault [advisory](examples/brief.txt), [training logs](examples/train.jsonl) and [held-out logs](examples/held-out.jsonl).

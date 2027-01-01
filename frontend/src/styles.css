@@ -1211,3 +1211,40 @@ section {
     white-space: nowrap;
   }
 }
+
+.rule-export fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.rule-export label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+  align-items: center;
+  max-width: 680px;
+  gap: 12px;
+  margin: 10px 0;
+}
+.rule-export input {
+  min-width: 0;
+  width: 100%;
+  background: #000;
+  border: 1px solid var(--line);
+  padding: 7px 10px;
+}
+.rule-export .eyebrow,
+.export-preview {
+  border-top: 1px dashed var(--line);
+  margin-top: 22px;
+  padding-top: 16px;
+}
+.rule-export fieldset .outline {
+  margin-top: 12px;
+}
+@media (max-width: 500px) {
+  .rule-export label {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
+  }
+}
