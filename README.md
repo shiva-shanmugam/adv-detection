@@ -215,3 +215,9 @@ The Python tests run real pySigma and Zircolite with scripted model replies. The
 ## Approved rules
 
 In a completed run, open **approve final rule for library**. Give the rule a short name and optional tags. Reuse the name to append a version. [Rules](http://127.0.0.1:8000/#/rules) searches every approved snapshot and offers YAML downloads and source links. Approvals are local analyst decisions, independent of event reviews. Back up the private `library.json` under the run root along with your runs.
+
+### ATT&CK mapping
+
+During approval, select optional MITRE ATT&CK® techniques supported by evidence. Search the library by ID, technique or tactic. These annotations stay with the version, outside the executable YAML and model. Leave a mapping blank when the logs do not establish the behavior.
+
+The offline subset references MITRE's [email forwarding](https://attack.mitre.org/techniques/T1114/003/), [account manipulation](https://attack.mitre.org/techniques/T1098/), [additional cloud roles](https://attack.mitre.org/techniques/T1098/003/), [group membership](https://attack.mitre.org/techniques/T1098/007/), [local accounts](https://attack.mitre.org/techniques/T1136/001/), [SharePoint](https://attack.mitre.org/techniques/T1213/002/), [cloud account transfer](https://attack.mitre.org/techniques/T1537/) and [cloud storage](https://attack.mitre.org/techniques/T1567/002/) entries.

@@ -7,7 +7,7 @@ from threading import Lock
 from typing import Annotated
 
 from fastapi import HTTPException, Request
-from pydantic import Field, TypeAdapter
+from pydantic import Field, TypeAdapter, field_validator
 
 from .evaluator import Sigma
 from .exports import final_rule
@@ -19,14 +19,37 @@ LIMIT = 16 * 1024**2
 Name = Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9_-]{0,47}$")]
 
 
-class Approval(StrictModel):
+TECHNIQUES = {
+    "T1114.003": "email forwarding rule / collection",
+    "T1098": "account manipulation / persistence, privilege escalation",
+    "T1098.003": "additional cloud roles / persistence, privilege escalation",
+    "T1098.007": "additional local or domain groups / persistence, privilege escalation",
+    "T1136.001": "local account / persistence",
+    "T1213.002": "sharepoint / collection",
+    "T1537": "transfer data to cloud account / exfiltration",
+    "T1567.002": "exfiltration to cloud storage / exfiltration",
+}
+
+
+class Mapping(StrictModel):
+    techniques: list[str] = Field(default_factory=list, max_length=len(TECHNIQUES))
+
+    @field_validator("techniques")
+    @classmethod
+    def known(cls, values):
+        if set(values) - TECHNIQUES.keys():
+            raise ValueError("unknown technique")
+        return sorted(set(values))
+
+
+class Approval(Mapping):
     name: Name
     run: str = Field(pattern=r"^\d{8}T\d{6}Z-[0-9a-f]{10}$")
     tags: list[Name] = Field(max_length=12)
     previous: int = Field(ge=0)
 
 
-class Version(StrictModel):
+class Version(Mapping):
     name: Name
     version: int = Field(ge=1)
     run: str = Field(pattern="^" + RUN_ID.pattern + "$")
@@ -77,6 +100,7 @@ def approve(root: Path, item: Approval):
             raise HTTPException(409, "library changed. reload before approving")
         version = Version(
             name=item.name,
+            techniques=item.techniques,
             run=item.run,
             tags=sorted(set(item.tags)),
             version=item.previous + 1,
@@ -97,12 +121,17 @@ def approve(root: Path, item: Approval):
 
 
 def routes(app, root):
+    @app.get("/api/techniques")
+    def catalog():
+        return TECHNIQUES
+
     @app.get("/api/library")
     def listing():
         return [
             {
                 **entry.model_dump(exclude={"rule"}),
                 "title": entry.rule.title,
+                "mappings": [f"{t} / {TECHNIQUES[t]}" for t in entry.techniques],
                 "yaml": entry.rule.yaml(),
             }
             for entry in versions(root)

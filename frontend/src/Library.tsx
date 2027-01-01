@@ -6,6 +6,7 @@ type Entry = {
   name: string
   title: string
   tags: string[]
+  mappings: string[]
   run: string
   version: number
   approved: string
@@ -14,13 +15,14 @@ type Entry = {
 
 function ApprovalForm({ run }: { run: string }) {
   const { value, error, refresh } = useApi<Entry[]>("/library")
+  const catalog = useApi<Record<string, string>>("/techniques")
   const [name, setName] = useState("")
   const [tags, setTags] = useState("")
   const [problem, setProblem] = useState("")
   const [busy, setBusy] = useState(false)
   const [saved, setSaved] = useState("")
   const last = value?.find((v) => v.name === name)
-  async function submit(e: FormEvent) {
+  async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     setBusy(true)
     setProblem("")
@@ -32,6 +34,7 @@ function ApprovalForm({ run }: { run: string }) {
           name,
           run,
           tags: tags.split(/[,\s]+/).filter(Boolean),
+          techniques: new FormData(e.currentTarget).getAll("technique"),
           previous: last?.version ?? 0,
         }),
       )
@@ -76,6 +79,27 @@ function ApprovalForm({ run }: { run: string }) {
         use lowercase letters, numbers, underscores or hyphens. start with a letter or number. up to
         12 tags, 48 characters each.
       </p>
+      <details className="techniques">
+        <summary>MITRE ATT&amp;CK / optional technique mappings</summary>
+        <p className="note">
+          select only behaviors supported by the evidence. a sharing link alone does not establish
+          exfiltration.
+        </p>
+        {catalog.error ? (
+          <ErrorLine>{catalog.error}</ErrorLine>
+        ) : catalog.value ? (
+          Object.entries(catalog.value).map(([id, label]) => (
+            <label key={id}>
+              <input type="checkbox" name="technique" value={id} />
+              <span>
+                {id} / {label}
+              </span>
+            </label>
+          ))
+        ) : (
+          <Loading />
+        )}
+      </details>
       {last && (
         <p>
           previous / v{last.version} / {last.title}
@@ -111,7 +135,10 @@ export function Library() {
   const { value, error, refresh } = useApi<Entry[]>("/library")
   const [query, setQuery] = useState("")
   const rows = value?.filter((v) =>
-    [v.name, v.title, ...v.tags].join(" ").toLowerCase().includes(query.toLowerCase().trim()),
+    [v.name, v.title, ...v.tags, ...v.mappings]
+      .join(" ")
+      .toLowerCase()
+      .includes(query.toLowerCase().trim()),
   )
   return (
     <>
@@ -135,7 +162,7 @@ export function Library() {
       </p>
       <div className="tools">
         <label>
-          search names, titles and tags
+          search names, titles, tags, techniques and tactics
           <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} />
         </label>
         {error ? (
@@ -153,6 +180,9 @@ export function Library() {
             <span className="muted">{v.tags.map((t) => " #" + t)}</span>
           </summary>
           <div className="tools">
+            {v.mappings.map((m) => (
+              <p key={m}>{m}</p>
+            ))}
             <p>approved {time(v.approved)} utc</p>
             <div className="flex-line">
               <a className="text-link" href={"#/runs/" + v.run}>

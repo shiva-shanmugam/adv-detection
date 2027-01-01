@@ -526,3 +526,13 @@ def test_library_versions(client, tmp_path):
     assert client.get("/api/library/vault/3").status_code == 404
     (tmp_path / "runs" / "library.json").write_text("bad")
     assert client.get("/api/library").status_code == 422
+
+
+def test_techniques_are_optional_and_validated(client):
+    url = start(client)
+    finish(client, url)
+    item = {"run": url.split("/")[-1], "name": "vault", "tags": [], "previous": 0}
+    assert "T1114.003" in client.get("/api/techniques").json()
+    assert client.post("/api/library", json={**item, "techniques": ["unknown"]}).status_code == 422
+    assert client.post("/api/library", json={**item, "techniques": ["T1098"]}).status_code == 201
+    assert "privilege escalation" in client.get("/api/library").json()[0]["mappings"][0]
