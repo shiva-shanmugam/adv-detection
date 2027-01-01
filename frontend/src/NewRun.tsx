@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState, type FormEvent } from "react"
 import { api, ApiError, type Status } from "./api"
 import { ErrorLine, Heading, Loading } from "./common"
 import type { Example } from "./examples"
+import { AdvisoryImport } from "./AdvisoryImport"
 import { LogImport } from "./LogImport"
 import Globe from "./Globe"
 
@@ -23,7 +24,7 @@ function form(files: Files) {
 }
 
 export function NewRun({ status, library }: { status?: Status; library?: boolean }) {
-  const [importing, setImporting] = useState(false)
+  const [importing, setImporting] = useState<"logs" | "advisory">()
   const [files, setFiles] = useState<Files>({})
   const [exampleTitle, setExampleTitle] = useState("")
   const [preview, setPreview] = useState<Preview>({})
@@ -114,13 +115,23 @@ export function NewRun({ status, library }: { status?: Status; library?: boolean
       </Suspense>
     )
   }
-  if (importing)
+  if (importing === "advisory")
+    return (
+      <AdvisoryImport
+        cancel={() => setImporting(undefined)}
+        apply={(file) => {
+          change("advisory", file)
+          setImporting(undefined)
+        }}
+      />
+    )
+  if (importing === "logs")
     return (
       <LogImport
-        cancel={() => setImporting(false)}
+        cancel={() => setImporting(undefined)}
         apply={(training, held_out) => {
           select({ ...files, training, held_out }, "training")
-          setImporting(false)
+          setImporting(undefined)
         }}
       />
     )
@@ -137,8 +148,11 @@ export function NewRun({ status, library }: { status?: Status; library?: boolean
           </h1>
           <p className="subtitle">draft and test a sigma rule against labelled logs.</p>
           <div className="import-actions">
-            <button disabled={starting} onClick={() => setImporting(true)}>
+            <button disabled={starting} onClick={() => setImporting("logs")}>
               [ import logs ]
+            </button>
+            <button disabled={starting} onClick={() => setImporting("advisory")}>
+              [ import advisory ]
             </button>
           </div>
           <form onSubmit={launch}>

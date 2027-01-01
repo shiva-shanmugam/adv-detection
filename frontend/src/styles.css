@@ -1116,6 +1116,7 @@ section {
   position: absolute;
   opacity: 0;
 }
+.advisory-editor textarea,
 .comparison textarea,
 .review textarea {
   display: block;
@@ -1542,4 +1543,12 @@ nav a {
 .import-row .plain {
   margin-top: 12px;
   max-height: 14rem;
+}
+
+.tools .advisory-editor {
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr);
+}
+.advisory-editor textarea {
+  line-height: 1.55;
 }

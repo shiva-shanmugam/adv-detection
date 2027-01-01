@@ -648,3 +648,56 @@ def test_benchmarks_are_serial_and_isolated(tmp_path, monkeypatch):
         for model in models:
             assert model.closed.is_set()
             assert all(key not in json.dumps(model.calls) for key in ids)
+
+
+def test_imported_advisory_isolation(client, model):
+    config = {
+        "operator": "AND",
+        "nodes": [
+            {
+                "negate": False,
+                "cpeMatch": [
+                    {
+                        "vulnerable": True,
+                        "criteria": "cpe:2.3:a:fixture:vault:*:*:*:*:*:*:*:*",
+                        "versionEndExcluding": "2.4",
+                    }
+                ],
+            }
+        ],
+    }
+    docs = [
+        {
+            "cve": {
+                "id": "CVE-2099-1001",
+                "descriptions": [{"lang": "en", "value": "selected notice"}],
+                "configurations": [config],
+            }
+        },
+        {"cve": {"id": "CVE-2099-1002", "descriptions": [{"lang": "en", "value": "other notice"}]}},
+    ]
+    data = client.post("/api/import/advisory", json={"vulnerabilities": docs}).json()
+    assert len(data["records"]) == 2
+    text = data["records"][0]["text"]
+    assert json.dumps(config) in text
+    assert not model.calls
+    held = FILES["held_out"][1].replace(b'"Items"', b'"HeldMarker"')
+    result = finish(
+        client, start(client, {**FILES, "advisory": ("notice", text), "held_out": ("held", held)})
+    )
+    assert result["status"] == "complete"
+    assert model.calls[0] == (EXTRACT, {"advisory": text})
+    assert "HeldMarker" not in json.dumps(model.calls)
+    assert "other notice" not in json.dumps(model.calls)
+
+
+def test_vendor_notice_example(client, model):
+    data = client.post(
+        "/api/import/advisory", content=(EXAMPLES / "vendor-advisory.json").read_bytes()
+    ).json()
+    text = data["records"][0]["text"]
+    assert data["source"] == "vendor json"
+    assert all(item in text for item in ("Orchard Vault", "2.0–2.3", "Action Export"))
+    result = client.post("/api/preview", files={**FILES, "advisory": ("advisory.txt", text)})
+    assert result.json()["advisory"]["text"] == text
+    assert not model.calls

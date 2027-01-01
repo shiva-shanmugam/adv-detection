@@ -159,3 +159,93 @@ def test_standard_mapping_is_independent_of_held_out(client):
         == a["normalized"]["event.outcome"]
     )
     assert b["rows"][0]["event"] == {"event.outcome": '"Failure"'}
+
+
+def test_cve_import(client):
+    product = {
+        "vendor": "Test",
+        "product": "Fixture",
+        "versions": [
+            {
+                "version": "2",
+                "lessThan": "4",
+                "status": "affected",
+                "changes": [{"at": "3", "status": "unaffected"}],
+            }
+        ],
+    }
+    cna = {
+        "descriptions": [
+            {"lang": "fr", "value": "français"},
+            {"lang": "en-US", "value": "<strong>notice</strong>"},
+        ],
+        "affected": [product],
+        "references": [{"url": "https://example.invalid/skip"}],
+    }
+    response = client.post(
+        "/api/import/advisory",
+        json={
+            "dataVersion": "5.1",
+            "cveMetadata": {"cveId": "CVE-2099-1234", "state": "PUBLISHED"},
+            "containers": {"cna": cna},
+        },
+    )
+    response.raise_for_status()
+    record = response.json()["records"][0]
+    assert record["ids"] == ["CVE-2099-1234"]
+    assert "<strong>notice</strong>" in record["text"]
+    assert "skip" not in record["text"]
+    assert json.dumps(product) in record["text"]
+
+
+def test_local_vendor_formats(client):
+    response = client.post(
+        "/api/import/advisory", content=b"\xef\xbb\xbfNotice cve-2099-4321\nCVE-2099-4321"
+    )
+    assert response.json()["records"][0]["ids"] == ["CVE-2099-4321"]
+    doc = {
+        "document": {"csaf_version": "2.0"},
+        "product_tree": {"branches": [{"product": {"product_id": "id-a", "name": "Example 2.0"}}]},
+        "vulnerabilities": [
+            {
+                "cve": "CVE-2099-1234",
+                "product_status": {"known_affected": ["id-a"], "fixed": ["id-b"]},
+                "notes": [{"category": "description", "text": "local description"}],
+            }
+        ],
+    }
+    text = client.post("/api/import/advisory", json=doc).json()["records"][0]["text"]
+    assert all(
+        word in text
+        for word in ("local description", "known_affected", "fixed", "Example 2.0", "id-b")
+    )
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        b"\xff",
+        b"   ",
+        b"bad\0text",
+        b"{}",
+        b'{"product":"a","product":"b","description":"c"}',
+        b'{"event":{},"label":"benign","description":"c","product":"a"}',
+        b'{"product":"a","description":"c","versions":[{"event":{},"label":"benign"}]}',
+        b'{"id":"invalid","descriptions":[]}',
+        b'{"vulnerabilities":[]}',
+        b'{"cveMetadata":{"state":"REJECTED"}}',
+        b'{"id":"CVE-2099-4321","vulnStatus":"Rejected","descriptions":[{"value":"skip"}]}',
+        b'{"id":1}\n{"id":2}',
+    ],
+)
+def test_bad_advisory(client, raw):
+    assert client.post("/api/import/advisory", content=raw).status_code == 422
+
+
+def test_advisory_bounds(client):
+    path = "/api/import/advisory"
+    assert client.post(path, content=b"a" * (2 * 1024**2 + 1)).status_code == 413
+    entry = {"cve": {"id": "CVE-2099-1234", "descriptions": [{"value": "title"}]}}
+    assert client.post(path, json={"vulnerabilities": [entry] * 101}).status_code == 413
+    assert client.post(path, content=b"local", headers={"x-adv-request": "0"}).status_code == 403
+    assert client.get("/api/runs").json() == []

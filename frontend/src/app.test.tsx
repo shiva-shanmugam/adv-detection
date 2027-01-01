@@ -576,3 +576,49 @@ it("requires analyst verification and passes only the two labelled splits to pre
   expect(files.training).not.toContain(sample)
   expect(JSON.parse(files.held_out).label).toBe("benign")
 })
+
+it("previews only the chosen advisory record while retaining previously selected logs", async () => {
+  const requests: { url: string; body: FormData }[] = []
+  vi.stubGlobal("fetch", (url: string, options: RequestInit) => {
+    requests.push({ url, body: options.body as FormData })
+    if (url.endsWith("/import/advisory"))
+      return read({
+        source: "nvd json",
+        records: [
+          { ids: [], text: "é".repeat(8200) },
+          { ids: ["CVE-2099-1001"], text: sample },
+        ],
+      })
+    return read({ training: { text: "training" }, held_out: { text: "private" } })
+  })
+  await act(async () => root.render(<NewRun />))
+  async function choose(selector: string, content: string) {
+    const file = container.querySelector(selector)!
+    Object.defineProperty(file, "files", { value: [new File([content], "local")] })
+    await act(async () => file.dispatchEvent(new Event("change", { bubbles: true })))
+  }
+  await choose("#training", "training")
+  await choose("#held_out", "private")
+  act(() =>
+    container.querySelector<HTMLButtonElement>(".import-actions button:last-child")!.click(),
+  )
+  await choose('input[type="file"]', "advisory only")
+  expect(requests[2].url).toBe("/api/import/advisory")
+  expect(requests[2].body).toBeInstanceOf(File)
+  const apply = container.querySelector<HTMLButtonElement>("section button.outline")!
+  expect(apply.disabled).toBe(true)
+  const select = container.querySelector("select")!
+  act(() => {
+    select.value = "1"
+    select.dispatchEvent(new Event("change", { bubbles: true }))
+  })
+  expect(container.querySelector("textarea")!.value).toBe(sample)
+  expect(container.querySelector("strong")).toBeNull()
+  await act(async () => apply.click())
+  expect(requests[3].url).toBe("/api/preview")
+  expect(await uploadContents(requests[3].body)).toEqual({
+    training: "training",
+    held_out: "private",
+    advisory: sample,
+  })
+})

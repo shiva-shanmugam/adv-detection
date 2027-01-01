@@ -259,3 +259,19 @@ The default **standard / v1** profile maps known paths to common names. For exam
 Each conversion depends only on the source and the individual field. Numeric event IDs become text. Linux audit epoch times and ISO timestamps with explicit offsets become UTC. Known success and failure terms are standardized. Unrecognized values stay unchanged. A common field name does not guarantee identical semantics across providers.
 
 Inspect **source fields** under each record. Resolve duplicate destinations by renaming or omitting a field. A manual rename away from the suggested name keeps the source value. **source / safe names** disables conversions and resets the mapping. The optional manifest lists the profile and converted paths. Direct JSONL uploads bypass normalization.
+
+## Import a local advisory
+
+On **new run**, choose **import advisory**. Try [the fictional vendor notice](examples/vendor-advisory.json) with [training](examples/train.jsonl) and [held-out](examples/held-out.jsonl) logs. Pick one record, check the draft against the source, then choose **use advisory**. This preserves your log selections. Only the reviewed text becomes `advisory.txt`. Extraction runs when you start the run. Keep held-out details out of the advisory.
+
+| Local source | Included in the review |
+| --- | --- |
+| [CVE JSON 5](https://github.com/CVEProject/cve-schema/blob/main/schema/CVE_Record_Format.json) | CVE ID, CNA title, description, products and version status details |
+| [NVD 2.0 JSON](https://csrc.nist.gov/schema/nvd/api/2.0/cve_api_json_2.0.schema) | Single CVE or `vulnerabilities` export, description, configuration conditions and weakness entries |
+| [CSAF 2.0](https://docs.oasis-open.org/csaf/csaf/v2.0/os/schemas/csaf_json_schema.json) | Per-vulnerability titles, selected notes, product status and available product names |
+| Vendor JSON | Required `product` and `description` strings, optional `cve`, `title`, and lists of strings for `versions` and `expected_log_traces` |
+| UTF-8 notice | Plain text and any CVE IDs found in it. Leading `{` or `[` selects JSON parsing. |
+
+The importer reads selected fields locally. It does not fetch links, verify authenticity, perform full schema validation or infer whether a product is affected. Descriptions prefer English, falling back to the first entry. Unsupported or rejected records stop the import. Review exclusions, version bounds and missing trace details before use.
+
+Input limits are 2 MiB, 100 records and 4 MiB of extracted text. Edit an oversized draft down to 16 KiB before applying it. Changing records retains edits until you leave the importer or load another source.

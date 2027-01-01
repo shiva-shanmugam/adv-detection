@@ -1,0 +1,7 @@
+{
+  "title": "Orchard Vault export notice (fictional)",
+  "product": "Orchard Vault",
+  "versions": ["2.0–2.3"],
+  "description": "Unapproved exports may occur. Other details are unknown.",
+  "expected_log_traces": ["Component Vault", "Action Export", "Outcome Allowed"]
+}
