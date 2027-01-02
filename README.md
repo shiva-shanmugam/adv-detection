@@ -279,3 +279,7 @@ Input limits are 2 MiB, 100 records and 4 MiB of extracted text. Edit an oversiz
 ## Sequence correlation
 
 In a completed run open **correlate events**. On the Orchard Vault example, group by `Component` and look for `Action` changing from `Export` to `BulkExport` within 1 row. The nearest preceding first step can match multiple second steps. Set a timestamp field for elapsed seconds using timezone-aware ISO times, with file order breaking ties. Otherwise distance is measured in source positions. The view shows the first 50 pairs and counts skipped records missing usable fields. This is an exploratory search on one split and never alters Sigma scores.
+
+## ATT&CK coverage
+
+Open **coverage** for technique and tactic counts across the eight-entry local catalog. Each rule contributes only its latest approved mappings. Use **gaps only** for unmapped techniques or follow the links to inspect supporting runs. A gap indicates missing analyst annotations in this subset. Coverage is independent of measured recall.

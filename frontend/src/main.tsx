@@ -1,3 +1,4 @@
+import { Coverage } from "./Coverage"
 import { useEffect, useState } from "react"
 import { createRoot } from "react-dom/client"
 import "@fontsource/ibm-plex-mono/latin-400.css"
@@ -18,6 +19,7 @@ function App() {
   const { value: status, error, refresh } = useApi<Status>("/status", 3500)
   const route = hash.match(/^#\/runs\/(\d{8}T\d{6}Z-[0-9a-f]{10})(\/live)?$/)
   const isHome = hash === "#/" || !hash
+  const coverage = hash === "#/coverage"
   const bench = hash === "#/benchmarks"
   const rules = hash === "#/rules"
   const isAnalytics = hash === "#/analytics"
@@ -35,21 +37,23 @@ function App() {
     document.querySelector("main")?.focus({ preventScroll: true })
     window.scrollTo(0, 0)
     document.title =
-      (isHome
-        ? "new run"
-        : isLibrary
-          ? "example library"
-          : route?.[2]
-            ? "live run"
-            : route
-              ? "run detail"
-              : isAnalytics
-                ? "analytics"
-                : rules
-                  ? "rule library"
-                  : bench
-                    ? "benchmarks"
-                    : "history") + " / adv-detection"
+      (coverage
+        ? "coverage"
+        : isHome
+          ? "new run"
+          : isLibrary
+            ? "example library"
+            : route?.[2]
+              ? "live run"
+              : route
+                ? "run detail"
+                : isAnalytics
+                  ? "analytics"
+                  : rules
+                    ? "rule library"
+                    : bench
+                      ? "benchmarks"
+                      : "history") + " / adv-detection"
   }, [hash])
   return (
     <div className="shell">
@@ -69,6 +73,9 @@ function App() {
           </a>
           <a href="#/analytics" aria-current={isAnalytics ? "page" : undefined}>
             analytics
+          </a>
+          <a href="#/coverage" aria-current={coverage ? "page" : undefined}>
+            coverage
           </a>
           <a href="#/rules" aria-current={rules ? "page" : undefined}>
             rules
@@ -90,7 +97,9 @@ function App() {
             [@] benchmark running [ open ]
           </a>
         )}
-        {bench ? (
+        {coverage ? (
+          <Coverage />
+        ) : bench ? (
           <Benchmarks busy={!!status?.benchmark} />
         ) : isIntake ? (
           <NewRun status={status} library={isLibrary} />

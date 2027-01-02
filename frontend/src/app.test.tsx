@@ -1,3 +1,4 @@
+import { Coverage } from "./Coverage"
 import { Benchmarks } from "./Benchmarks"
 import { Analytics, quality } from "./Analytics"
 import { act } from "react"
@@ -621,4 +622,24 @@ it("previews only the chosen advisory record while retaining previously selected
     held_out: "private",
     advisory: sample,
   })
+})
+
+it("shows mapping gaps from current rule versions only", async () => {
+  vi.stubGlobal("fetch", (url: string) =>
+    read(
+      url.endsWith("/techniques")
+        ? { T1: "one / test", T2: "two / test" }
+        : [
+            { name: "alpha", version: 1, techniques: ["T1"] },
+            { name: "alpha", version: 2, techniques: [] },
+            { name: "beta", version: 1, techniques: ["T2"] },
+          ],
+    ),
+  )
+  await act(async () => root.render(<Coverage />))
+  expect(container.textContent).toContain("1/2 mapped / 1 gaps")
+  expect(container.textContent).toContain("alpha v2")
+  act(() => container.querySelector("button")!.click())
+  expect(container.textContent).toContain("T1")
+  expect(container.textContent).not.toContain("T2")
 })
