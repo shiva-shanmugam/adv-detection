@@ -384,3 +384,17 @@ The **project** link opens the local project picker. Existing runs stay in the d
 ## Private evidence reports
 
 Under **investigate events** download the investigation ZIP with the assessment PDF, exact rule, SHA-256 checksums and a JSON timeline of pinned records. It includes extracted facts, split, outcome, source position, saved note and any associated false-positive decision. Timed records sort by UTC EventTime. The JSON lines are reserialized from retained events. Preserve originals separately. Limit each split to 200 pins and total event text to 8 MiB. Treat the archive as sensitive.
+
+## Declarative plugins
+
+**Import logs → local plugin** includes a TSV reader. **Export final rule** includes a JSON filter tree with AND across conditions and OR within values. Operators preserve Sigma semantics. Verify consumer compatibility before use. Add up to 32 local JSON files of at most 16 KiB each under the project's `.plugins/` directory. Use one object per file.
+
+```json
+{"name":"audit-pipe","kind":"delimited","delimiter":"|","fields":{"verb":"Action","actor":"UserName"}}
+```
+
+```json
+{"name":"policy","kind":"filter-json","conjunction":"all_of","fields":{"Action":"operation"}}
+```
+
+Supported delimiters are tab, pipe, comma and semicolon. Use unique headers. Generic id, label and split columns have their usual import meanings. Profiles are read on demand and cannot load executable extensions.

@@ -29,6 +29,7 @@ from . import (
     knowledge,
     library,
     overview,
+    plugins,
     projects,
 )
 from .comparison import RULE_LIMIT, compare
@@ -417,6 +418,7 @@ def create_app(
     advisories.routes(app)
     analysis.routes(app, root)
     knowledge.routes(app, root)
+    plugins.routes(app, root)
     investigation.routes(app, root)
 
     if not parent:

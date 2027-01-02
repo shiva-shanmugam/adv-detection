@@ -978,3 +978,20 @@ def test_casefile_contains_only_pins(client):
         assert "private-h2" not in str(report)
         assert report["evidence"][0]["note"]["text"] == "private-h1"
         assert len(report["evidence"]) == 1
+
+
+def test_plugins(client, tmp_path):
+    base = tmp_path / "runs" / ".plugins"
+    base.mkdir()
+    config = base / "fields.json"
+    config.write_text(
+        json.dumps(dict(name="custom", kind="delimited", delimiter="|", fields={"verb": "Action"}))
+    )
+    data = client.post("/api/plugins/custom/logs", content=b"verb|label\nRead|benign").json()
+    assert data["normalized"] == {"verb": "Action"} and data["rows"][0]["label"] == "benign"
+    url = start(client)
+    finish(client, url)
+    result = client.get("/api/plugins/filters/rules/" + url.split("/")[-1]).json()
+    assert len(result["all"]) == 3
+    config.write_text('{"name":"bad","kind":"python"}')
+    assert client.get("/api/plugins").status_code == 422

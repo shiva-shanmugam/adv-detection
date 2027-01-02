@@ -1,3 +1,4 @@
+import { Plugins } from "./Plugins"
 import { useState } from "react"
 import { api } from "./api"
 import { Heading, ErrorLine, Loading } from "./common"
@@ -20,6 +21,7 @@ type Data = {
 }
 type Props = { cancel: () => void; apply: (training: File, held: File) => void }
 const sources = [
+  ["plugin", "local plugin / delimited"],
   ["jsonl", "generic / jsonl"],
   ["json", "generic / json array"],
   ["evtx", "windows / evtx"],
@@ -339,6 +341,7 @@ function Review({ data, apply }: { data: Data; apply: Props["apply"] }) {
 }
 
 export function LogImport({ cancel, apply }: Props) {
+  const [adapter, setAdapter] = useState("")
   const [source, setSource] = useState("jsonl")
   const [data, setData] = useState<Data>()
   const [error, setError] = useState("")
@@ -349,7 +352,12 @@ export function LogImport({ cancel, apply }: Props) {
     setBusy(true)
     try {
       if (file.size > 8 * 1024 ** 2) throw new Error("file exceeds 8 MiB")
-      setData(await api<Data>("/import/logs/" + source, file))
+      setData(
+        await api<Data>(
+          source === "plugin" ? "/plugins/" + adapter + "/logs" : "/import/logs/" + source,
+          file,
+        ),
+      )
     } catch (err) {
       setError((err as Error).message)
     } finally {
@@ -384,6 +392,7 @@ export function LogImport({ cancel, apply }: Props) {
               onChange={(e) => {
                 setData(undefined)
                 setError("")
+                setAdapter("")
                 setSource(e.target.value)
               }}
             >
@@ -394,12 +403,23 @@ export function LogImport({ cancel, apply }: Props) {
               ))}
             </select>
           </label>
+          {source === "plugin" && (
+            <fieldset disabled={busy}>
+              <Plugins
+                select={(name) => {
+                  setData(undefined)
+                  setAdapter(name)
+                  setError("")
+                }}
+              />
+            </fieldset>
+          )}
           <div className="file-button">
             [ choose log file ]
             <input
               aria-label="choose log file"
               type="file"
-              disabled={busy}
+              disabled={busy || (source === "plugin" && !adapter)}
               onChange={(e) => {
                 const file = e.target.files?.[0]
                 if (file) void read(file)

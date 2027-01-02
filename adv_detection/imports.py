@@ -131,13 +131,13 @@ def field_name(path):
     return name[:64]
 
 
-def import_logs(source: Source, raw: bytes):
+def import_logs(source: Source, raw: bytes, *, reader=None):
     rows = []
     columns = {}
     size = 0
     position = 1
     try:
-        for position, item in records(source, raw):
+        for position, item in records(source, raw) if reader is None else reader:
             if len(rows) >= 10000:
                 raise HTTPException(413, "split the file into batches of at most 10,000 events")
             if not isinstance(item, dict):

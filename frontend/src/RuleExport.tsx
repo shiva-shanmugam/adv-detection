@@ -1,3 +1,4 @@
+import { Plugins } from "./Plugins"
 import { useState, type FormEvent } from "react"
 import { api, useApi } from "./api"
 import { ErrorLine, Loading } from "./common"
@@ -150,6 +151,7 @@ export function RuleExport({ run, attempt }: { run: string; attempt: number }) {
           </button>
         ))}
       </div>
+      {open && <Plugins run={run} />}
       {open && <ExportForm key={target} path={"/runs/" + run + "/export"} target={target} />}
     </details>
   )
