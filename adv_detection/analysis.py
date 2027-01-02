@@ -127,6 +127,7 @@ def optimize(folder):
             )
     return {
         "counts": original.counts(),
+        "noise": noise(folder, rule, rows, original, score),
         "missed": original.missed[:10],
         "flagged": original.flagged[:10],
         "variants": variants,
@@ -166,3 +167,56 @@ def grade(rule):
         "score": sum(bool(ok) for _, _, ok in checks),
         "checks": [dict(area=a, test=t, passed=p) for a, t, p in checks],
     }
+
+
+def noise(folder, rule, rows, original, score):
+    from .evaluator import Detection
+    from .exports import field_names
+    from .history import attempt_directory
+    from .reviews import read_reviews
+
+    attempt = summary(folder, None)["selected_attempt"]
+    decisions = read_reviews(attempt_directory(folder, attempt))
+    reviewed = {
+        k
+        for k in original.flagged
+        if k in decisions and decisions[k].status in ("confirmed", "exception")
+    }
+    suggestions = []
+    result = dict(reviewed=len(reviewed), suggestions=suggestions)
+    if not reviewed or not original.detected or len(rule.detection.selection) >= 12:
+        return result
+    index = {r.id: r.event for r in rows}
+    first = index[original.detected[0]]
+    trials = 0
+    for field in sorted(first.keys() - set(field_names(rule))):
+        value = first[field]
+        if (
+            not isinstance(value, str)
+            or len(value) > 120
+            or any(t in value for t in ("*", "?", "\\"))
+        ):
+            continue
+        if not all(index[k].get(field) == value for k in original.detected) or all(
+            index[k].get(field) == value for k in reviewed
+        ):
+            continue
+        candidate = rule.model_copy(deep=True)
+        try:
+            candidate.detection = Detection(selection={**rule.detection.selection, field: value})
+        except ValueError:
+            continue
+        trial = score(candidate)
+        trials += 1
+        reduced = reviewed - set(trial.flagged)
+        if (
+            reduced
+            and trial.detected == original.detected
+            and set(trial.flagged) <= set(original.flagged)
+        ):
+            suggestions.append(
+                dict(field=field, value=value, removed=len(reduced), counts=trial.counts())
+            )
+        if trials >= 5:
+            break
+    return result

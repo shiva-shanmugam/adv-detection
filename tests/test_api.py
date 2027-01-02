@@ -901,3 +901,23 @@ def test_recommend_replays_training_only(client, model, tmp_path):
     result = client.post(other + "/recommend").json()["items"][0]
     assert result["counts"]["detected"] == 2 and result["source"] == source
     assert len(model.calls) == 6
+
+
+def test_noise_requires_training_reviews(client, model):
+    url = start(client, tries=1)
+    finish(client, url)
+
+    def suggestions():
+        return client.post(url + "/optimize").json()["noise"]
+
+    assert suggestions()["reviewed"] == 0
+    decision = {
+        "event_id": "t3",
+        "previous": None,
+        "decision": {"status": "confirmed", "note": "analyst only"},
+    }
+    client.post(url + "/reviews?attempt=1", json=decision).raise_for_status()
+    trial = suggestions()["suggestions"][0]
+    assert trial["field"] == "Approval" and trial["removed"] == 1
+    assert trial["counts"]["detected"] == 1
+    assert "analyst only" not in json.dumps(model.calls)

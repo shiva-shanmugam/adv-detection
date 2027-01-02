@@ -3,6 +3,10 @@ import { api, type Counts } from "./api"
 import { ErrorLine, Loading } from "./common"
 
 type Result = {
+  noise: {
+    reviewed: number
+    suggestions: { field: string; value: string; removed: number; counts: Counts }[]
+  }
   counts: Counts
   missed: string[]
   flagged: string[]
@@ -68,6 +72,21 @@ export function Optimization({ run }: { run: string }) {
               noise / first {result.flagged.length} false positives / {result.flagged.join(", ")}
             </p>
           )}
+          <h3>noise reduction / {result.noise.reviewed} reviewed training flags</h3>
+          <p className="note">
+            confirm training false positives or document exceptions on the selected attempt.
+            suggestions retain all current training detections. check for overfitting on fresh data
+            before adoption.
+          </p>
+          {!result.noise.suggestions.length && <p>no supported refinement found</p>}
+          {result.noise.suggestions.map((s) => (
+            <div className="import-row" key={s.field}>
+              <p>
+                + {s.field} equals {JSON.stringify(s.value)} / {s.removed} reviewed flags removed
+              </p>
+              <p>{counts(s.counts)}</p>
+            </div>
+          ))}
           {!result.variants.length && (
             <p>single condition / removing it would leave an empty selection.</p>
           )}

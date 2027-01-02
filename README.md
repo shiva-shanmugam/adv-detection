@@ -368,3 +368,7 @@ Run detail shows seven equally weighted checks. Specificity looks for distinct f
 ## Drift monitoring
 
 Under **rules → regression tests**, select at least two comparable runs. The held-out drift view replays one approved candidate across the selected datasets in run order. It shows precision, recall and F1 and highlights declines from the adjacent run. Missing ratios and failed replays break comparisons. Dataset order reflects run creation time, which may differ from event time. This is an on-demand check.
+
+## Noise reduction
+
+Confirm a false positive or document an exception on the selected **training** attempt and rerun **analyze conditions**. The app tests up to five additional exact string conditions shared by all current training detections. It suggests only changes that remove reviewed alerts without losing any detected IDs or introducing new flags. A small sample can overfit badly. Review each proposal on fresh data. Notes and held-out events never inform these suggestions.
