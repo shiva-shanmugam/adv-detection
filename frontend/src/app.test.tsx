@@ -335,7 +335,7 @@ it("compares a local baseline, inspects differences and clears stale results", a
     })
   })
   await act(async () => root.render(<RunDetail id="fixture" />))
-  const panel = container.querySelector(".comparison")!
+  const panel = container.querySelector(".comparison:has(.baseline-picker)")!
   const select = panel.querySelector("select")!
   function click(text: string) {
     const button = Array.from(panel.querySelectorAll("button")).find((b) =>
@@ -674,4 +674,12 @@ it("sends exactly three files per batch case without review data", async () => {
     "1-training",
     "1-held_out",
   ])
+})
+
+it("keeps confidence conservative on small and empty samples", async () => {
+  const { interval } = await import("./Confidence")
+  expect(interval(0, 0)).toBeNull()
+  expect(interval(2, 2)![0]).toBeCloseTo(0.3424, 3)
+  expect(interval(0, 2)![1]).toBeCloseTo(0.6576, 3)
+  expect(interval(200, 200)![0]).toBeGreaterThan(0.98)
 })

@@ -338,3 +338,7 @@ For real cases replace the file paths and set `--source independently-labelled` 
 ## Data quality
 
 New run checks both files for exact event overlap, repeated rows beyond the first, conflicting labels on identical payloads, single-class splits and missing or empty fields. Fingerprints ignore ID, label and key order. The warnings cannot establish ground truth or detect every related event. Review source provenance before starting. No log edits are automatic.
+
+## Confidence in held-out scores
+
+Run detail shows 95% Wilson intervals and denominators for precision, recall and false-positive rate. Zero denominators are unavailable. Intervals quantify sampling uncertainty under an independent binomial model. They cannot certify label quality, deployment readiness or performance on other distributions.

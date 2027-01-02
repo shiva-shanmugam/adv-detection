@@ -1,3 +1,4 @@
+import { Confidence } from "./Confidence"
 import { Optimization } from "./Optimization"
 import { Investigation } from "./Investigation"
 import { Correlation } from "./Correlation"
@@ -425,7 +426,10 @@ export function RunDetail({ id, active }: { id: string; active?: string | null }
       <section>
         <Heading>held-out results</Heading>
         {d.held_out ? (
-          <Metrics counts={d.held_out} />
+          <>
+            <Metrics counts={d.held_out} />
+            <Confidence counts={d.held_out} />
+          </>
         ) : (
           <p className="muted">no held-out scores recorded.</p>
         )}
