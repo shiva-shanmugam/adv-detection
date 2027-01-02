@@ -28,6 +28,7 @@ export type Summary = {
   failed_stage?: string
 }
 export type Detail = Summary & {
+  grade?: { score: number; checks: { area: string; test: string; passed: boolean }[] }
   has_logs: boolean
   advisory?: { product: string; versions: string[]; expected_log_traces: string[] }
   rule?: string

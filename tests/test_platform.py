@@ -50,3 +50,15 @@ def test_embedded_events_and_deep_objects(tmp_path):
         notice.write_text(value)
         with pytest.raises(ValueError):
             advisory_text(notice)
+
+
+def test_structural_grading():
+    from adv_detection.analysis import grade
+    from adv_detection.evaluator import load_rule
+
+    rule = load_rule(EX / "baseline.yml")
+    assert grade(rule)["score"] == 7
+    rule.detection.selection = {"Action|contains": ["Read", "Read"]}
+    assert grade(rule)["score"] == 4
+    rule.detection.selection = {"Action": "*"}
+    assert grade(rule)["score"] == 2

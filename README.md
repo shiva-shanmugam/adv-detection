@@ -360,3 +360,7 @@ Under **rules**, search extracted product, version and trace facts alongside app
 ## Recommendations
 
 In run detail open **related approved rules**. Only the latest approved version per name from a different run with all required fields in training is eligible. The app ranks by shared advisory terms and replays up to five against training. The source link and actual scores allow review before reuse.
+
+## Rule quality
+
+Run detail shows seven equally weighted checks. Specificity looks for distinct fields and an exact condition. Maintenance checks repeated alternatives and a readability threshold of six conditions and six alternatives per condition. Portability renders each of the three supported query formats locally. These heuristics describe structure. Review false positives and misses separately.

@@ -446,6 +446,22 @@ export function RunDetail({ id, active }: { id: string; active?: string | null }
       {d.status === "complete" && d.selected_attempt && d.rule && (
         <RuleExport run={id} attempt={d.selected_attempt} />
       )}
+      {d.grade && (
+        <details className="comparison">
+          <summary>
+            rule quality / {d.grade.score} of {d.grade.checks.length} checks passed
+          </summary>
+          <p className="note">
+            one point per structural check. export checks only test local rendering. review actual
+            performance separately.
+          </p>
+          {d.grade.checks.map((c) => (
+            <p key={c.test}>
+              [{c.passed ? "#" : "!"}] {c.area} / {c.passed ? "pass" : "review"} / {c.test}
+            </p>
+          ))}
+        </details>
+      )}
       {d.status === "complete" && d.rule && <Approval run={id} />}
       {d.status === "complete" && d.has_logs && <Correlation run={id} />}
       {d.status === "complete" && d.has_logs && <Investigation run={id} />}

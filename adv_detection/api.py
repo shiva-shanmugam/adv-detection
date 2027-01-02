@@ -232,6 +232,11 @@ def create_app(*, root: Path | None = None, model_path: Path | None = None, fact
     def detail(run_id: str):
         folder = directory(root, run_id)
         data = details(folder, worker.active)
+        if data.get("rule") and data["status"] == "complete":
+            try:
+                data["grade"] = analysis.grade(final_rule(folder))
+            except HTTPException:
+                data["warnings"].append("rule grading unavailable")
         data["has_logs"] = all(
             path.is_file() and not path.is_symlink()
             for path in (folder / "training.jsonl", folder / "held-out.jsonl")

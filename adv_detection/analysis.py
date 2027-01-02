@@ -131,3 +131,38 @@ def optimize(folder):
         "flagged": original.flagged[:10],
         "variants": variants,
     }
+
+
+def grade(rule):
+    from .exports import ExportOptions, field_names, render
+
+    selection = rule.detection.selection
+    values = [v if isinstance(v, list) else [v] for v in selection.values()]
+    checks = [
+        ("specificity", "multiple distinct fields", len(field_names(rule)) > 1),
+        (
+            "specificity",
+            "at least one exact condition without wildcards",
+            any(
+                "|" not in key and all("*" not in str(v) and "?" not in str(v) for v in vs)
+                for key, vs in zip(selection, values, strict=True)
+            ),
+        ),
+        (
+            "maintenance",
+            "at most six conditions and six alternatives per condition",
+            len(selection) <= 6 and max(map(len, values)) <= 6,
+        ),
+        ("maintenance", "no duplicate alternatives", all(len(v) == len(set(v)) for v in values)),
+    ]
+    for target in ("splunk", "elastic", "sentinel"):
+        ok = True
+        try:
+            render(rule, ExportOptions(target=target))
+        except ValueError:
+            ok = False
+        checks.append(("portability", f"{target} export renders with default fields", ok))
+    return {
+        "score": sum(bool(ok) for _, _, ok in checks),
+        "checks": [dict(area=a, test=t, passed=p) for a, t, p in checks],
+    }
