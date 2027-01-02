@@ -7,7 +7,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import FormData, UploadFile
 from starlette.formparsers import MultiPartException, MultiPartParser
 
-from .inputs import ADVISORY_LIMIT, LOG_LIMIT, check_split, load_records, read_text
+from .inputs import ADVISORY_LIMIT, LOG_LIMIT, advisory_text, check_split, load_records
 from .quality import audit
 
 FILES = {
@@ -41,7 +41,7 @@ def validate(form: FormData, destination: Path, complete: bool) -> dict:
                 out.write(chunk)
         try:
             if field == "advisory":
-                preview[field] = {"text": read_text(path, limit)}
+                preview[field] = {"text": advisory_text(path)}
             else:
                 rows = load_records(path)
                 records[field] = rows

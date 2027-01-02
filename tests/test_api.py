@@ -861,3 +861,11 @@ def test_collection_roundtrip(client, tmp_path):
     (out / "extra.yml").touch()
     with pytest.raises(ValueError):
         check(out, tmp_path / "runs")
+
+
+def test_reject_embedded_event_before_extraction(client, model):
+    notice = b"vendor text\n" + FILES["held_out"][1].splitlines()[0] + b"\nother text"
+    for url in ("/api/preview", "/api/runs"):
+        assert client.post(url, files={**FILES, "advisory": ("notice", notice)}).status_code == 422
+    assert not model.calls
+    assert client.get("/api/status").headers["cross-origin-resource-policy"] == "same-origin"

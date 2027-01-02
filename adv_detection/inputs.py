@@ -96,3 +96,33 @@ def load_records(path: Path) -> list[Record]:
     if not records:
         raise ValueError("empty dataset")
     return records
+
+
+def advisory_text(path: Path) -> str:
+    """Reject labelled records pasted into an advisory, even inside JSON arrays."""
+    text = read_text(path, ADVISORY_LIMIT)
+    decoder = json.JSONDecoder(object_pairs_hook=unique_keys)
+
+    def check(value, depth=0):
+        if depth > 32:
+            raise ValueError("advisory nesting limit exceeded")
+        if isinstance(value, dict):
+            if "event" in value and ("label" in value or "split" in value):
+                raise ValueError("remove labelled events from advisory text")
+            for child in value.values():
+                check(child, depth + 1)
+        elif isinstance(value, list):
+            for child in value:
+                check(child, depth + 1)
+
+    offset = 0
+    while (start := text.find("{", offset)) >= 0:
+        try:
+            value, offset = decoder.raw_decode(text, start)
+        except json.JSONDecodeError:
+            offset = start + 1
+            continue
+        except RecursionError:
+            raise ValueError("advisory nesting limit exceeded") from None
+        check(value)
+    return text

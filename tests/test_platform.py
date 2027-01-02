@@ -40,3 +40,13 @@ def test_chunk_boundaries(monkeypatch):
     baseline = evaluator.evaluate(rule, rows)
     monkeypatch.setattr(evaluator, "BATCH_SIZE", 2)
     assert evaluator.evaluate(rule, rows) == baseline
+
+
+def test_embedded_events_and_deep_objects(tmp_path):
+    from adv_detection.inputs import advisory_text
+
+    notice = tmp_path / "notice"
+    for value in ('[{"event":{},"label":"benign"}]', '{"a":' * 40 + "1" + "}" * 40):
+        notice.write_text(value)
+        with pytest.raises(ValueError):
+            advisory_text(notice)

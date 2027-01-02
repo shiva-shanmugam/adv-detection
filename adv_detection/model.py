@@ -74,7 +74,7 @@ def messages(instruction: str, data: dict) -> list[dict[str, str]]:
 
 
 def parse_response(raw: str, schema: type[StrictModel]):
-    if len(raw) > 16384:
+    if len(raw.encode("utf-8")) > 16384:
         raise ValueError("oversize response")
     return schema.model_validate(json.loads(raw, object_pairs_hook=unique_keys))
 

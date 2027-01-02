@@ -348,3 +348,7 @@ Run detail shows 95% Wilson intervals and denominators for precision, recall and
 JSONL parsing reads one line at a time. Validated records remain in memory. The single-event evaluator uses the same pySigma query and complete split schema across independent 4,096-row Zircolite batches. This bounds database and match buffers. Run `.venv/bin/python tests/scale_check.py` from the project root on macOS or Linux for a synthetic 200,000-event test. Timings exclude file generation. The last number is peak process memory in MiB.
 
 See the [measured synthetic benchmark](docs/benchmark.md) for held-out results and run times.
+
+## Local input safeguards
+
+The CLI and web pipeline reject recognisable labelled JSON event objects in advisory text before extraction. This is a guard against accidental mixing. It cannot identify paraphrased or deliberately disguised private data. Model output has a UTF-8 byte budget and a strict schema. Rule parsing limits YAML tokens and disallows aliases, anchors and explicit tags. Use trusted local GGUF files and avoid putting secrets into prompts or rule values.

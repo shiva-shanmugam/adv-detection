@@ -8,7 +8,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from .evaluator import RuleError, Score, Sigma, compile_rule, evaluate, load_rule
-from .inputs import ADVISORY_LIMIT, Record, check_split, fields, load_records, read_text
+from .inputs import Record, advisory_text, check_split, fields, load_records
 from .model import DRAFT, EXTRACT, Advisory, Draft, Model, parse_response
 
 
@@ -162,7 +162,7 @@ def run(
         check_split(rows, test)
         extracted = None
         if advisory:
-            text = read_text(advisory, ADVISORY_LIMIT)
+            text = advisory_text(advisory)
             stage = "advisory extraction"
             progress("extract")
             raw = model.complete(EXTRACT, {"advisory": text})

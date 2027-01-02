@@ -49,13 +49,13 @@ def load_rule(path: Path) -> Sigma:
 
     text = read_text(path, 65536)
     try:
-        if any(
-            isinstance(
+        for count, token in enumerate(yaml.scan(text), 1):
+            if count > 4096:
+                raise RuleError("rule complexity limit exceeded")
+            if isinstance(
                 token, (yaml.tokens.AliasToken, yaml.tokens.AnchorToken, yaml.tokens.TagToken)
-            )
-            for token in yaml.scan(text)
-        ):
-            raise RuleError("aliases and tags disabled")
+            ):
+                raise RuleError("aliases and tags disabled")
         return Sigma.model_validate(yaml.load(text, Loader=Loader))
     except (yaml.YAMLError, ValueError, RecursionError):
         raise RuleError("expected a single supported Sigma selection") from None
