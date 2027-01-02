@@ -74,3 +74,43 @@ def routes(app, root):
     @app.post("/api/knowledge")
     async def lookup(request: Request):
         return await run_in_threadpool(search, root, await payload(request, Query))
+
+
+def recommend(root, folder):
+    from .analysis import dataset
+    from .evaluator import compile_rule, evaluate
+    from .exports import field_names
+    from .inputs import fields
+
+    rows = dataset(folder, "training")
+    available = fields(rows)
+    words = set()
+    if (folder / "advisory.json").exists():
+        try:
+            facts = Advisory.model_validate_json(artifact(folder / "advisory.json"))
+            words = terms(" ".join([facts.product, *facts.expected_log_traces]))
+        except ValueError:
+            raise HTTPException(422, "saved facts unavailable") from None
+    latest = {}
+    for item in versions(root):
+        latest.setdefault(item.name, item)
+    candidates = []
+    for item in latest.values():
+        required = set(field_names(item.rule))
+        if item.run == folder.name or not required <= available:
+            continue
+        hits = words & terms(
+            item.rule.title + " " + " ".join(item.tags) + " " + str(item.rule.detection.selection)
+        )
+        candidates.append((len(hits), item, sorted(hits), sorted(required)))
+    results = []
+    for _, item, hits, required in sorted(candidates, key=lambda r: -r[0])[:5]:
+        data = dict(
+            name=item.name, version=item.version, source=item.run, words=hits, fields=required
+        )
+        try:
+            data["counts"] = evaluate(compile_rule(item.rule, available), rows).counts()
+        except (ValueError, RuntimeError, OSError):
+            data["error"] = "training replay failed"
+        results.append(data)
+    return dict(eligible=len(candidates), items=results)

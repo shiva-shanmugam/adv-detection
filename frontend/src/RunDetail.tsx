@@ -1,3 +1,4 @@
+import { Recommendations } from "./Recommendations"
 import { Confidence } from "./Confidence"
 import { Optimization } from "./Optimization"
 import { Investigation } from "./Investigation"
@@ -449,6 +450,7 @@ export function RunDetail({ id, active }: { id: string; active?: string | null }
       {d.status === "complete" && d.has_logs && <Correlation run={id} />}
       {d.status === "complete" && d.has_logs && <Investigation run={id} />}
       {d.status === "complete" && d.has_logs && d.rule && <Optimization run={id} />}
+      {d.status === "complete" && d.has_logs && <Recommendations run={id} />}
       {(d.held_out || d.attempts.some((a) => a.training)) && <Events detail={d} />}
       {facts && (
         <section>

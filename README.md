@@ -356,3 +356,7 @@ The CLI and web pipeline reject recognisable labelled JSON event objects in advi
 ## Local knowledge
 
 Under **rules**, search extracted product, version and trace facts alongside approved YAML, tags and technique IDs. Results rank by distinct matching words, with up to 25 previews. The search reads saved artifacts on demand. Original advisories, logs and analyst notes are excluded. Retrieval never inserts material into model prompts.
+
+## Recommendations
+
+In run detail open **related approved rules**. Only the latest approved version per name from a different run with all required fields in training is eligible. The app ranks by shared advisory terms and replays up to five against training. The source link and actual scores allow review before reuse.

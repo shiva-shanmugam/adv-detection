@@ -881,3 +881,23 @@ def test_knowledge_has_no_logs(client, model):
     assert find("Vault")["items"][0]["run"] == url.split("/")[-1]
     assert not find("h1")["items"]
     assert len(model.calls) == 3
+
+
+def test_recommend_replays_training_only(client, model, tmp_path):
+    url = start(client)
+    finish(client, url)
+    source = url.split("/")[-1]
+    assert (
+        client.post(
+            "/api/library", json=dict(name="vault", run=source, tags=["vault"], previous=0)
+        ).status_code
+        == 201
+    )
+    assert client.post(url + "/recommend").json()["eligible"] == 0
+    model.answers = iter([FACTS, FIRST, SECOND])
+    other = start(client)
+    finish(client, other)
+    (tmp_path / "runs" / other.split("/")[-1] / "held-out.jsonl").unlink()
+    result = client.post(other + "/recommend").json()["items"][0]
+    assert result["counts"]["detected"] == 2 and result["source"] == source
+    assert len(model.calls) == 6

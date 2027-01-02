@@ -277,6 +277,10 @@ def create_app(*, root: Path | None = None, model_path: Path | None = None, fact
         attach_reviews(folder, attempt, page)
         return page
 
+    @app.post("/api/runs/{run_id}/recommend")
+    async def recommend(run_id: str):
+        return await exclusive(knowledge.recommend, root, directory(root, run_id))
+
     @app.post("/api/runs/{run_id}/optimize")
     async def optimization(run_id: str):
         return await exclusive(analysis.optimize, directory(root, run_id))
