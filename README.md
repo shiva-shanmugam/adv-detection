@@ -283,3 +283,7 @@ In a completed run open **correlate events**. On the Orchard Vault example, grou
 ## ATT&CK coverage
 
 Open **coverage** for technique and tactic counts across the eight-entry local catalog. Each rule contributes only its latest approved mappings. Use **gaps only** for unmapped techniques or follow the links to inspect supporting runs. A gap indicates missing analyst annotations in this subset. Coverage is independent of measured recall.
+
+## Investigations
+
+In **investigate events**, search the training or held-out timeline by outcome, event text, ID or note. An optional ISO timestamp field sorts in UTC with unknown times last. Expand a record to inspect the JSON, pin evidence and save notes. Clear both the pin and text to remove an annotation. Notes live in private split-specific files in the run folder, separate from false-positive reviews. Save edits before changing filters or pages.

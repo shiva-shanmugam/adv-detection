@@ -1,3 +1,4 @@
+import { Investigation } from "./Investigation"
 import { Correlation } from "./Correlation"
 import { useState, type KeyboardEvent } from "react"
 import { useApi, type Detail, type LogPage, type Outcome } from "./api"
@@ -441,6 +442,7 @@ export function RunDetail({ id, active }: { id: string; active?: string | null }
       )}
       {d.status === "complete" && d.rule && <Approval run={id} />}
       {d.status === "complete" && d.has_logs && <Correlation run={id} />}
+      {d.status === "complete" && d.has_logs && <Investigation run={id} />}
       {(d.held_out || d.attempts.some((a) => a.training)) && <Events detail={d} />}
       {facts && (
         <section>

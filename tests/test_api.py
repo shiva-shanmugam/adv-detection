@@ -748,3 +748,25 @@ def test_sequence_time_and_identity():
     assert correlate(rows, query) == dict(
         count=1, skipped=1, matches=[dict(first="2", second="0", distance=2, group="u")]
     )
+
+
+def test_timeline_and_notes(client, model):
+    url = start(client)
+    finish(client, url)
+    query = {"split": "training", "outcome": "detected"}
+    assert client.post(url + "/timeline", json=query).json()["total"] == 2
+    edit = dict(
+        split="training", event_id="t1", text="<b>check case</b>", pinned=True, previous=None
+    )
+    saved = client.post(url + "/notes", json=edit).json()
+    assert client.post(url + "/notes", json=edit).status_code == 409
+    assert client.post(url + "/notes", json={**edit, "split": "held-out"}).status_code == 404
+    result = client.post(url + "/timeline", json={**query, "pinned": True, "text": "CASE"}).json()
+    assert result["total"] == 1 and result["items"][0]["note"] == saved
+    assert (
+        client.post(
+            url + "/notes", json={**edit, "text": "", "pinned": False, "previous": saved["updated"]}
+        ).json()
+        is None
+    )
+    assert len(model.calls) == 3
