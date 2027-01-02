@@ -20,7 +20,7 @@ codesign --force --sign - "$app"
 codesign --verify --strict "$app"
 "$target/Resources/forge-service/forge-service" --check
 pkgbuild --component "$app" --install-location /Applications \
-    --identifier io.github.shiva-shanmugam.adv-detection --version 1.0.0 "$work/Adv-Detection-arm64.pkg"
+    --identifier io.github.shiva-shanmugam.adv-detection --version 2.0.0 "$work/Adv-Detection-arm64.pkg"
 pkgutil --payload-files "$work/Adv-Detection-arm64.pkg" > "$work/files.txt"
 grep -q 'Contents/MacOS/AdvDetection$' "$work/files.txt"
 grep -q 'Contents/Resources/forge-service/forge-service$' "$work/files.txt"

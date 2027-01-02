@@ -1,4 +1,4 @@
-# Local Sigma evaluations · v1.0.0
+# Local Sigma evaluations · v2.0.0
 
 Draft and test a single-event Sigma rule against previously recorded JSONL. The evaluator uses pySigma and Zircolite in Python. Drafting uses a local ChatML GGUF file through llama.cpp. No model server, external inference API, log collection, or traffic generation is involved.
 
