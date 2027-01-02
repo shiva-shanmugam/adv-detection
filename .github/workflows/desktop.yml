@@ -1,0 +1,57 @@
+name: desktop builds
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "desktop/**"
+      - ".github/workflows/desktop.yml"
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 55
+    env:
+      CMAKE_ARGS: "-DGGML_NATIVE=OFF -DGGML_CUDA=OFF"
+      CMAKE_BUILD_PARALLEL_LEVEL: "3"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install dependencies and build web assets
+        run: |
+          python -m pip install -e ".[dev,llm,desktop]"
+          npm --prefix frontend ci --no-audit --no-fund
+          npm --prefix frontend run build
+      - name: Build Windows or Linux installer
+        if: runner.os != 'macOS'
+        run: python desktop/portable_build.py
+      - name: Build macOS installer
+        if: runner.os == 'macOS'
+        run: |
+          mkdir -p .venv/bin
+          ln -s "$(command -v python)" .venv/bin/python
+          ./desktop/freeze.sh
+          ./desktop/package.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: adv-detection-${{ matrix.os }}
+          path: |
+            dist/*.pkg
+            dist/*.deb
+            dist/*.exe
+          if-no-files-found: error

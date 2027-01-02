@@ -398,3 +398,18 @@ Under **investigate events** download the investigation ZIP with the assessment 
 ```
 
 Supported delimiters are tab, pipe, comma and semicolon. Use unique headers. Generic id, label and split columns have their usual import meanings. Profiles are read on demand and cannot load executable extensions.
+
+## Windows and Linux installers
+
+The [desktop build workflow](.github/workflows/desktop.yml) builds x64 Windows, amd64 Ubuntu 24.04 and Apple Silicon macOS packages on their respective hosts. On Windows and Linux, an installed desktop controller opens the interface in your default browser on a random loopback port. Keep the controller open during jobs. The model chooser checks the GGUF header and remembers the file for the next start. Run folders live under `%LOCALAPPDATA%\Adv Detection\runs` or `$XDG_DATA_HOME/adv-detection/runs` (default `~/.local/share/adv-detection/runs`).
+
+To build on Windows or Linux use Python 3.12 with Tk, a C/C++ compiler, CMake, Node 22.12+ and either Inno Setup 6 or dpkg-deb. In a fresh virtual environment run the following from the project root.
+
+```sh
+python -m pip install -e ".[dev,llm,desktop]"
+npm --prefix frontend ci
+npm --prefix frontend run build
+python desktop/portable_build.py
+```
+
+The packager runs the bundled evaluation check before generating the installer in `dist/`. Model weights are excluded.
