@@ -1,3 +1,4 @@
+import { Knowledge } from "./Knowledge"
 import { useState, type FormEvent } from "react"
 import { api, useApi } from "./api"
 import { Regression } from "./Regression"
@@ -166,6 +167,7 @@ export function Library() {
         </a>{" "}
         to save a local version.
       </p>
+      <Knowledge />
       <div className="tools">
         <label>
           search names, titles, tags, techniques and tactics

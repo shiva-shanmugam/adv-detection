@@ -869,3 +869,15 @@ def test_reject_embedded_event_before_extraction(client, model):
         assert client.post(url, files={**FILES, "advisory": ("notice", notice)}).status_code == 422
     assert not model.calls
     assert client.get("/api/status").headers["cross-origin-resource-policy"] == "same-origin"
+
+
+def test_knowledge_has_no_logs(client, model):
+    url = start(client)
+    finish(client, url)
+
+    def find(text):
+        return client.post("/api/knowledge", json={"text": text}).json()
+
+    assert find("Vault")["items"][0]["run"] == url.split("/")[-1]
+    assert not find("h1")["items"]
+    assert len(model.calls) == 3

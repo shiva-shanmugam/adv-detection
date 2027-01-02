@@ -352,3 +352,7 @@ See the [measured synthetic benchmark](docs/benchmark.md) for held-out results a
 ## Local input safeguards
 
 The CLI and web pipeline reject recognisable labelled JSON event objects in advisory text before extraction. This is a guard against accidental mixing. It cannot identify paraphrased or deliberately disguised private data. Model output has a UTF-8 byte budget and a strict schema. Rule parsing limits YAML tokens and disallows aliases, anchors and explicit tags. Use trusted local GGUF files and avoid putting secrets into prompts or rule values.
+
+## Local knowledge
+
+Under **rules**, search extracted product, version and trace facts alongside approved YAML, tags and technique IDs. Results rank by distinct matching words, with up to 25 previews. The search reads saved artifacts on demand. Original advisories, logs and analyst notes are excluded. Retrieval never inserts material into model prompts.
