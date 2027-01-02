@@ -249,6 +249,10 @@ def create_app(*, root: Path | None = None, model_path: Path | None = None, fact
         attach_reviews(folder, attempt, page)
         return page
 
+    @app.post("/api/runs/{run_id}/optimize")
+    async def optimization(run_id: str):
+        return await exclusive(analysis.optimize, directory(root, run_id))
+
     @app.post("/api/runs/{run_id}/compare")
     async def compare_rule(run_id: str, request: Request):
         folder = directory(root, run_id)

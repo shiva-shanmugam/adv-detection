@@ -287,3 +287,7 @@ Open **coverage** for technique and tactic counts across the eight-entry local c
 ## Investigations
 
 In **investigate events**, search the training or held-out timeline by outcome, event text, ID or note. An optional ISO timestamp field sorts in UTC with unknown times last. Expand a record to inspect the JSON, pin evidence and save notes. Clear both the pin and text to remove an annotation. Notes live in private split-specific files in the run folder, separate from false-positive reviews. Save edits before changing filters or pages.
+
+## Rule optimization
+
+On a completed run choose **optimize rule** and **analyze conditions**. The same pySigma and Zircolite evaluator replays the selected rule on training events and removes each condition independently. Inspect recovered attacks, new false positives, lost detections and possible redundancy based on identical event IDs. No model, held-out access or saved-rule edits are involved. Removing multiple conditions together can give a different result.

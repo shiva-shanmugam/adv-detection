@@ -770,3 +770,37 @@ def test_timeline_and_notes(client, model):
         is None
     )
     assert len(model.calls) == 3
+
+
+def test_optimize_training_only(client, model, tmp_path):
+    url = start(client)
+    finish(client, url)
+    folder = tmp_path / "runs" / url.split("/")[-1]
+    original = (folder / "rule.yml").read_bytes()
+    (folder / "held-out.jsonl").unlink()
+    result = client.post(url + "/optimize").json()
+    assert result["counts"]["detected"] == 2
+    assert {v["removed"]: v["new_flags"] for v in result["variants"]} == {
+        "Action": 1,
+        "Outcome": 1,
+        "Approval": 1,
+    }
+    assert (folder / "rule.yml").read_bytes() == original
+    assert len(model.calls) == 3
+
+
+def test_redundancy_on_training_sample(client, model):
+    model.answers = iter(
+        [
+            FACTS,
+            json.dumps(
+                {"title": "broad", "terms": [term("Component", "Vault"), term("Action", "Export")]}
+            ),
+        ]
+    )
+    url = start(client, tries=1)
+    finish(client, url)
+    result = client.post(url + "/optimize").json()
+    assert result["missed"] == ["t2"]
+    assert result["flagged"] == ["t3", "t4"]
+    assert next(v for v in result["variants"] if v["removed"] == "Component")["same"]

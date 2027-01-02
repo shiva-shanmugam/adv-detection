@@ -91,3 +91,43 @@ def routes(app, root):
     async def sequence(run_id: str, request: Request):
         query = await payload(request, Sequence)
         return await run_in_threadpool(search, directory(root, run_id), query)
+
+
+def optimize(folder):
+    from .evaluator import compile_rule, evaluate
+    from .exports import final_rule
+    from .inputs import fields
+
+    rule = final_rule(folder)
+    rows = dataset(folder, "training")
+    columns = fields(rows)
+
+    def score(candidate):
+        try:
+            return evaluate(compile_rule(candidate, columns), rows)
+        except (ValueError, RuntimeError, OSError):
+            raise HTTPException(422, "could not score the training selection") from None
+
+    original = score(rule)
+    variants = []
+    if len(rule.detection.selection) > 1:
+        for field in rule.detection.selection:
+            candidate = rule.model_copy(deep=True)
+            del candidate.detection.selection[field]
+            trial = score(candidate)
+            variants.append(
+                {
+                    "removed": field,
+                    "counts": trial.counts(),
+                    "same": original == trial,
+                    "recovered": len(set(original.missed) - set(trial.missed)),
+                    "lost": len(set(original.detected) - set(trial.detected)),
+                    "new_flags": len(set(trial.flagged) - set(original.flagged)),
+                }
+            )
+    return {
+        "counts": original.counts(),
+        "missed": original.missed[:10],
+        "flagged": original.flagged[:10],
+        "variants": variants,
+    }
