@@ -921,3 +921,12 @@ def test_noise_requires_training_reviews(client, model):
     assert trial["field"] == "Approval" and trial["removed"] == 1
     assert trial["counts"]["detected"] == 1
     assert "analyst only" not in json.dumps(model.calls)
+
+
+def test_center(client):
+    assert client.get("/api/overview").json()["runs"] == 0
+    url = start(client, tries=1)
+    finish(client, url)
+    data = client.get("/api/overview").json()
+    assert data["completed"] == 1 and data["pending"] == 1 and data["missed"] == 1
+    assert len(data["issues"]) == 2 and "event" not in data

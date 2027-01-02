@@ -1,3 +1,4 @@
+import { Overview } from "./Overview"
 import { lazy, Suspense } from "react"
 import { Loading } from "./common"
 import { Coverage } from "./Coverage"
@@ -22,6 +23,7 @@ function App() {
   const { value: status, error, refresh } = useApi<Status>("/status", 3500)
   const route = hash.match(/^#\/runs\/(\d{8}T\d{6}Z-[0-9a-f]{10})(\/live)?$/)
   const isHome = hash === "#/" || !hash
+  const center = hash === "#/overview"
   const batch = hash === "#/batches"
   const coverage = hash === "#/coverage"
   const bench = hash === "#/benchmarks"
@@ -41,25 +43,27 @@ function App() {
     document.querySelector("main")?.focus({ preventScroll: true })
     window.scrollTo(0, 0)
     document.title =
-      (batch
-        ? "batch evaluation"
-        : coverage
-          ? "coverage"
-          : isHome
-            ? "new run"
-            : isLibrary
-              ? "example library"
-              : route?.[2]
-                ? "live run"
-                : route
-                  ? "run detail"
-                  : isAnalytics
-                    ? "analytics"
-                    : rules
-                      ? "rule library"
-                      : bench
-                        ? "benchmarks"
-                        : "history") + " / adv-detection"
+      (center
+        ? "command center"
+        : batch
+          ? "batch evaluation"
+          : coverage
+            ? "coverage"
+            : isHome
+              ? "new run"
+              : isLibrary
+                ? "example library"
+                : route?.[2]
+                  ? "live run"
+                  : route
+                    ? "run detail"
+                    : isAnalytics
+                      ? "analytics"
+                      : rules
+                        ? "rule library"
+                        : bench
+                          ? "benchmarks"
+                          : "history") + " / adv-detection"
   }, [hash])
   return (
     <div className="shell">
@@ -68,6 +72,9 @@ function App() {
           <span aria-hidden="true">///</span> adv-detection
         </a>
         <nav aria-label="main">
+          <a href="#/overview" aria-current={center ? "page" : undefined}>
+            overview
+          </a>
           <a href="#/" aria-current={isHome ? "page" : undefined}>
             new run
           </a>
@@ -111,7 +118,9 @@ function App() {
             [@] batch running [ open ]
           </a>
         )}
-        {batch ? (
+        {center ? (
+          <Overview />
+        ) : batch ? (
           <Suspense fallback={<Loading />}>
             <Batches status={status} />
           </Suspense>

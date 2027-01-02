@@ -372,3 +372,7 @@ Under **rules → regression tests**, select at least two comparable runs. The h
 ## Noise reduction
 
 Confirm a false positive or document an exception on the selected **training** attempt and rerun **analyze conditions**. The app tests up to five additional exact string conditions shared by all current training detections. It suggests only changes that remove reviewed alerts without losing any detected IDs or introducing new flags. A small sample can overfit badly. Review each proposal on fresh data. Notes and held-out events never inform these suggestions.
+
+## Command center
+
+Open **overview** to see completed runs, held-out recall, pending false positives, pinned events and local ATT&CK mapping counts. Select a metric or attention item to inspect the underlying runs. Repeated evaluations contribute to pooled totals.

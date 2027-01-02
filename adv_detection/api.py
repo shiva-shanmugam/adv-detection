@@ -27,6 +27,7 @@ from . import (
     investigation,
     knowledge,
     library,
+    overview,
 )
 from .comparison import RULE_LIMIT, compare
 from .exports import ExportOptions, field_names, final_rule, render
@@ -189,6 +190,10 @@ def create_app(*, root: Path | None = None, model_path: Path | None = None, fact
         response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
         response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
         return response
+
+    @app.get("/api/overview")
+    def center():
+        return overview.overview(root, worker.active)
 
     @app.get("/api/status")
     def status():
