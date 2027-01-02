@@ -29,3 +29,14 @@ def test_audit_ignores_identity_and_field_order():
     result = audit([a], [b, b, c])
     assert result["overlap"] == result["conflicts"] == 1
     assert result["held_out"] == dict(duplicates=1, single_class=True, missing={"A": 1, "B": 1})
+
+
+def test_chunk_boundaries(monkeypatch):
+    from adv_detection import evaluator
+    from adv_detection.inputs import fields, load_records
+
+    rows = load_records(EX / "train.jsonl")
+    rule = evaluator.compile_rule(evaluator.load_rule(EX / "baseline.yml"), fields(rows))
+    baseline = evaluator.evaluate(rule, rows)
+    monkeypatch.setattr(evaluator, "BATCH_SIZE", 2)
+    assert evaluator.evaluate(rule, rows) == baseline

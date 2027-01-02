@@ -190,7 +190,7 @@ Use UTF-8 files. Each nonblank JSONL line is an object with exactly three keys.
 - IDs are unique strings of 1–128 ASCII letters, digits or `_.:@-`. Labels are exactly `malicious` or `benign`.
 - Use flat event objects with consistent field spelling. Keys match `[A-Za-z_][A-Za-z0-9_]{0,63}`. Reserved names include `id`, `label`, `split`, `row_id`, `rowid`, `_rowid_`, `oid`, and `_sigma_fulltext`, in any case. Remove other annotation fields before splitting.
 - Values may be strings up to 16,384 characters, signed 64-bit integers, booleans or null. Missing fields are SQL NULL. Match booleans as 1 or 0. Keep numeric and string types consistent.
-- Each split is limited to 32 MiB, 100,000 records, 65,536 characters per line, 128 fields per record and 256 distinct fields. Advisory input is limited to 16 KiB. Prompts and completions also need to fit the model's 8,192-token context.
+- Each split is limited to 32 MiB, 300,000 records, 65,536 characters per line, 128 fields per record and 256 distinct fields. Advisory input is limited to 16 KiB. Prompts and completions also need to fit the model's 8,192-token context.
 
 ## Rule limits and trust boundary
 
@@ -342,3 +342,9 @@ New run checks both files for exact event overlap, repeated rows beyond the firs
 ## Confidence in held-out scores
 
 Run detail shows 95% Wilson intervals and denominators for precision, recall and false-positive rate. Zero denominators are unavailable. Intervals quantify sampling uncertainty under an independent binomial model. They cannot certify label quality, deployment readiness or performance on other distributions.
+
+## Scale
+
+JSONL parsing reads one line at a time. Validated records remain in memory. The single-event evaluator uses the same pySigma query and complete split schema across independent 4,096-row Zircolite batches. This bounds database and match buffers. Run `.venv/bin/python tests/scale_check.py` from the project root on macOS or Linux for a synthetic 200,000-event test. Timings exclude file generation. The last number is peak process memory in MiB.
+
+See the [measured synthetic benchmark](docs/benchmark.md) for held-out results and run times.

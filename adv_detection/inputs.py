@@ -61,14 +61,26 @@ def check_split(training: list[Record], held_out: list[Record]) -> None:
         raise ValueError("training and held-out IDs must be disjoint")
 
 
+def lines(path: Path):
+    if not path.is_file():
+        raise ValueError("expected a local regular file")
+    total = 0
+    with path.open("rb") as source:
+        for i, raw in enumerate(source):
+            total += len(raw)
+            if total > LOG_LIMIT:
+                raise ValueError(f"input exceeds {LOG_LIMIT} bytes")
+            yield raw.decode("utf-8-sig" if i == 0 else "utf-8").removesuffix("\n")
+
+
 def load_records(path: Path) -> list[Record]:
     records = []
     ids = set()
     spelling = {}
-    for n, line in enumerate(read_text(path, LOG_LIMIT).split("\n"), 1):
+    for n, line in enumerate(lines(path), 1):
         if not line.strip():
             continue
-        if len(line) > 65536 or len(records) >= 100000:
+        if len(line) > 65536 or len(records) >= 300000:
             raise ValueError("log line or record limit exceeded")
         try:
             record = Record.model_validate(json.loads(line, object_pairs_hook=unique_keys))

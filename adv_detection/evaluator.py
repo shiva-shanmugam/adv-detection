@@ -99,12 +99,24 @@ class Score(StrictModel):
         }
 
 
+BATCH_SIZE = 4096
+
+
 def evaluate(compiled: dict, records: list[Record]) -> Score:
     # Explicit keys preserve identity even if Zircolite batches heterogeneous rows
     # by shape. Missing fields (including on held-out data) are SQL NULL.
     columns = fields(records) | set(compiled["required_fields"])
     if len({k.lower() for k in columns}) != len(columns):
         raise ValueError("inconsistent field casing across datasets")
+    # The supported Sigma subset has only row-local predicates. Use the same schema
+    # for every batch so absent fields still have SQL NULL semantics.
+    score = Score(detected=[], missed=[], flagged=[], benign_clear=0)
+    for start in range(0, len(records), BATCH_SIZE):
+        _score_batch(compiled, records[start : start + BATCH_SIZE], columns, score)
+    return score
+
+
+def _score_batch(compiled, records, columns, score):
     with closing(ZircoliteCore(config="")) as core:
         core.create_db(", ".join(f'"{k}"' for k in sorted(columns)))
         if not core.insert_data_to_db(
@@ -118,7 +130,6 @@ def evaluate(compiled: dict, records: list[Record]) -> Score:
         hits = {row["row_id"] for row in result.get("matches", [])}
         if len(hits) != result.get("count", 0) or not hits.issubset(range(1, len(records) + 1)):
             raise RuntimeError("invalid result identities")
-    score = Score(detected=[], missed=[], flagged=[], benign_clear=0)
     for i, r in enumerate(records, 1):
         if r.label == "malicious":
             (score.detected if i in hits else score.missed).append(r.id)
@@ -126,4 +137,3 @@ def evaluate(compiled: dict, records: list[Record]) -> Score:
             score.flagged.append(r.id)
         else:
             score.benign_clear += 1
-    return score
