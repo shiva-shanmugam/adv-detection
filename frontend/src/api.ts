@@ -1,6 +1,11 @@
+export const project = new URLSearchParams(window.location.search).get("project") || ""
+export const apiRoot = project
+  ? "/api/project/" + (/^[a-z0-9][a-z0-9_-]{0,47}$/.test(project) ? project : "_invalid")
+  : "/api"
 import { useEffect, useState } from "react"
 
 export type Status = {
+  other_busy?: boolean
   batch?: string | null
   benchmark?: string | null
   active: string | null
@@ -81,7 +86,7 @@ export async function api<T>(
   data?: FormData | string | Blob,
   signal?: AbortSignal,
 ): Promise<T> {
-  const res = await fetch("/api" + path, {
+  const res = await fetch((path === "/projects" ? "/api" : apiRoot) + path, {
     method: data ? "POST" : "GET",
     body: data,
     signal,

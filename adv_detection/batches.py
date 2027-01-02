@@ -63,7 +63,13 @@ def routes(app, worker):
         try:
             await receive_files(request, Path(temp.name), complete=True, cases=cases)
             with worker.lock:
-                if worker.active or worker.batch or worker.comparing or worker.benchmark:
+                if (
+                    worker.other_busy
+                    or worker.active
+                    or worker.batch
+                    or worker.comparing
+                    or worker.benchmark
+                ):
                     raise HTTPException(409, "worker is busy")
                 folder = new_folder(root)
                 job = Job(cases=[Case() for _ in range(cases)])

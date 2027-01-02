@@ -28,6 +28,7 @@ from . import (
     knowledge,
     library,
     overview,
+    projects,
 )
 from .comparison import RULE_LIMIT, compare
 from .exports import ExportOptions, field_names, final_rule, render
@@ -61,15 +62,25 @@ def failure_reason(exc: Exception) -> str:
 
 
 class Worker:
-    def __init__(self, root: Path, model_path: Path, factory):
+    def __init__(self, root: Path, model_path: Path, factory, parent=None):
         self.root = root
         self.model_path = model_path
         self.factory = factory
         self.active = None
-        self.lock = Lock()
+        self.lock = parent.lock if parent else Lock()
+        self.peers = parent.peers if parent else []
         self.comparing = False
         self.benchmark = None
         self.batch = None
+        with self.lock:
+            self.peers.append(self)
+
+    @property
+    def other_busy(self):
+        return any(
+            w is not self and (w.active or w.benchmark or w.comparing or w.batch)
+            for w in tuple(self.peers)
+        )
 
     @property
     def ready(self):
@@ -79,6 +90,8 @@ class Worker:
 
     def submit(self, incoming: Path, tries: int) -> str:
         with self.lock:
+            if self.other_busy:
+                raise HTTPException(409, "another project is busy")
             if self.batch:
                 raise HTTPException(409, "a batch is active")
             if self.benchmark:
@@ -159,10 +172,14 @@ def progress_state(folder: Path, worker: Worker) -> dict:
         raise HTTPException(422, "invalid progress log") from None
 
 
-def create_app(*, root: Path | None = None, model_path: Path | None = None, factory=LocalModel):
+def create_app(
+    *, root: Path | None = None, model_path: Path | None = None, factory=LocalModel, parent=None
+):
     root = root or Path(os.environ.get("ADV_RUNS", "runs"))
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
-    worker = Worker(root, model_path or Path(os.environ.get("ADV_MODEL", "model.gguf")), factory)
+    worker = Worker(
+        root, model_path or Path(os.environ.get("ADV_MODEL", "model.gguf")), factory, parent
+    )
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 
     @app.middleware("http")
@@ -199,6 +216,7 @@ def create_app(*, root: Path | None = None, model_path: Path | None = None, fact
     def status():
         return {
             "active": worker.active,
+            "other_busy": worker.other_busy,
             "model_ready": worker.ready,
             "benchmark": worker.benchmark,
             "batch": worker.batch,
@@ -314,7 +332,13 @@ def create_app(*, root: Path | None = None, model_path: Path | None = None, fact
 
     async def exclusive(task, *args):
         with worker.lock:
-            if worker.active or worker.comparing or worker.benchmark or worker.batch:
+            if (
+                worker.other_busy
+                or worker.active
+                or worker.comparing
+                or worker.benchmark
+                or worker.batch
+            ):
                 raise HTTPException(409, "a run or comparison is active")
             worker.comparing = True
         try:
@@ -390,6 +414,8 @@ def create_app(*, root: Path | None = None, model_path: Path | None = None, fact
     knowledge.routes(app, root)
     investigation.routes(app, root)
 
+    if not parent:
+        projects.routes(app, root, worker, create_app)
     if DIST.is_dir():
         app.mount("/", StaticFiles(directory=DIST, html=True))
     return app

@@ -1,3 +1,4 @@
+import { apiRoot } from "./api"
 import { Knowledge } from "./Knowledge"
 import { useState, type FormEvent } from "react"
 import { api, useApi } from "./api"
@@ -152,7 +153,7 @@ export function Library() {
           </span>
         </h1>
         {!!value?.length && (
-          <a className="outline" href="/api/collection.zip" download>
+          <a className="outline" href={apiRoot + "/collection.zip"} download>
             [ download collection ]
           </a>
         )}
@@ -196,7 +197,11 @@ export function Library() {
               <a className="text-link" href={"#/runs/" + v.run}>
                 [ source run ]
               </a>
-              <a className="outline" href={"/api/library/" + v.name + "/" + v.version} download>
+              <a
+                className="outline"
+                href={apiRoot + "/library/" + v.name + "/" + v.version}
+                download
+              >
                 [ download yaml ]
               </a>
             </div>

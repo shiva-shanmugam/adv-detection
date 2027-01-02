@@ -11,7 +11,9 @@ export function Batches({ status }: { status?: Status }) {
   const [submitted, setSubmitted] = useState("")
   const jobs = useApi<Job[]>("/batches", 2500)
   const busy =
-    !status?.model_ready || !!(status.active || status.benchmark || status.batch) || sending
+    !status?.model_ready ||
+    !!(status.other_busy || status.active || status.benchmark || status.batch) ||
+    sending
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const data = new FormData(e.currentTarget)

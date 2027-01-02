@@ -1,3 +1,4 @@
+import { apiRoot } from "./api"
 import { Recommendations } from "./Recommendations"
 import { Confidence } from "./Confidence"
 import { Optimization } from "./Optimization"
@@ -393,11 +394,11 @@ export function RunDetail({ id, active }: { id: string; active?: string | null }
         {d.rule && (
           <div className="flex-line">
             {d.status === "complete" && (
-              <a className="outline" href={"/api/runs/" + id + "/report.pdf"} download>
+              <a className="outline" href={apiRoot + "/runs/" + id + "/report.pdf"} download>
                 [ analyst pdf ]
               </a>
             )}
-            <a className="outline" href={"/api/runs/" + id + "/rule"} download="rule.yml">
+            <a className="outline" href={apiRoot + "/runs/" + id + "/rule"} download="rule.yml">
               [ download rule.yml ]
             </a>
           </div>

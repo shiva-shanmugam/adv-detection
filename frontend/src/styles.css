@@ -1575,3 +1575,8 @@ nav a {
   padding: 9px;
   border: 1px solid var(--line);
 }
+.project-link {
+  display: inline-block;
+  font-size: 13px;
+  margin-bottom: 24px;
+}

@@ -257,6 +257,7 @@ export function NewRun({ status, library }: { status?: Status; library?: boolean
                   !status?.model_ready ||
                   !!status.active ||
                   !!status.benchmark ||
+                  !!status.other_busy ||
                   !!status.batch ||
                   (!!error && !selected && Object.keys(files).length > 0)
                 }

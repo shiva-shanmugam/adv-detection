@@ -1,3 +1,4 @@
+import { apiRoot } from "./api"
 import { useEffect, useState } from "react"
 import type { Progress, Step } from "./api"
 import { Attempts, ErrorLine, Heading, Loading, num } from "./common"
@@ -46,7 +47,7 @@ export function LiveRun({ id }: { id: string }) {
   const [progress, setProgress] = useState<Progress>()
   const [error, setError] = useState("")
   useEffect(() => {
-    const source = new EventSource("/api/runs/" + id + "/progress")
+    const source = new EventSource(apiRoot + "/runs/" + id + "/progress")
     source.onmessage = (event) => {
       const current: Progress = JSON.parse(event.data)
       setError("")

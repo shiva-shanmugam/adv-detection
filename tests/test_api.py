@@ -930,3 +930,27 @@ def test_center(client):
     data = client.get("/api/overview").json()
     assert data["completed"] == 1 and data["pending"] == 1 and data["missed"] == 1
     assert len(data["issues"]) == 2 and "event" not in data
+
+
+def test_project_namespaces_and_worker(client, model, tmp_path):
+    assert client.post("/api/projects", json={"name": "../escape"}).status_code == 422
+    assert client.post("/api/projects", json={"name": "east"}).status_code == 201
+    prefix = "/api/project/east"
+    assert client.get(prefix + "/runs").json() == []
+    model.block.clear()
+    try:
+        job = client.post(prefix + "/runs", files=FILES)
+        assert job.status_code == 202, job.text
+        assert model.entered.wait(5)
+        assert client.get("/api/status").json()["other_busy"]
+        assert client.post("/api/runs", files=FILES).status_code == 409
+        assert not client.get("/api/runs").json()
+    finally:
+        model.block.set()
+    run = job.json()["id"]
+    assert finish(client, prefix + "/runs/" + run)["status"] == "complete"
+    assert client.get("/api/runs/" + run).status_code == 404
+    assert client.get(prefix + "/overview").json()["completed"] == 1
+    assert client.get("/api/overview").json()["completed"] == 0
+    (tmp_path / "runs" / ".projects" / "alias").symlink_to(tmp_path / "runs")
+    assert client.get("/api/project/alias/runs").status_code == 404

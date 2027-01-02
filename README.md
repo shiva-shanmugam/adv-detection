@@ -376,3 +376,7 @@ Confirm a false positive or document an exception on the selected **training** a
 ## Command center
 
 Open **overview** to see completed runs, held-out recall, pending false positives, pinned events and local ATT&CK mapping counts. Select a metric or attention item to inspect the underlying runs. Repeated evaluations contribute to pooled totals.
+
+## Project workspaces
+
+The **project** link opens the local project picker. Existing runs stay in the default folder. Named projects have separate runs, reviews, evidence, rule libraries, benchmarks and batch histories under `runs/.projects/<name>`. Each tab keeps an explicit project in its URL. The server shares a single worker across projects. These are organizational boundaries on a trusted single-user computer. They do not provide access control between users. Back up the whole root, including dot directories.

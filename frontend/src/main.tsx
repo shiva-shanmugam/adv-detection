@@ -1,3 +1,5 @@
+import { Projects } from "./Projects"
+import { project } from "./api"
 import { Overview } from "./Overview"
 import { lazy, Suspense } from "react"
 import { Loading } from "./common"
@@ -23,6 +25,7 @@ function App() {
   const { value: status, error, refresh } = useApi<Status>("/status", 3500)
   const route = hash.match(/^#\/runs\/(\d{8}T\d{6}Z-[0-9a-f]{10})(\/live)?$/)
   const isHome = hash === "#/" || !hash
+  const projects = hash === "#/projects"
   const center = hash === "#/overview"
   const batch = hash === "#/batches"
   const coverage = hash === "#/coverage"
@@ -43,27 +46,29 @@ function App() {
     document.querySelector("main")?.focus({ preventScroll: true })
     window.scrollTo(0, 0)
     document.title =
-      (center
-        ? "command center"
-        : batch
-          ? "batch evaluation"
-          : coverage
-            ? "coverage"
-            : isHome
-              ? "new run"
-              : isLibrary
-                ? "example library"
-                : route?.[2]
-                  ? "live run"
-                  : route
-                    ? "run detail"
-                    : isAnalytics
-                      ? "analytics"
-                      : rules
-                        ? "rule library"
-                        : bench
-                          ? "benchmarks"
-                          : "history") + " / adv-detection"
+      (projects
+        ? "projects"
+        : center
+          ? "command center"
+          : batch
+            ? "batch evaluation"
+            : coverage
+              ? "coverage"
+              : isHome
+                ? "new run"
+                : isLibrary
+                  ? "example library"
+                  : route?.[2]
+                    ? "live run"
+                    : route
+                      ? "run detail"
+                      : isAnalytics
+                        ? "analytics"
+                        : rules
+                          ? "rule library"
+                          : bench
+                            ? "benchmarks"
+                            : "history") + " / adv-detection"
   }, [hash])
   return (
     <div className="shell">
@@ -118,7 +123,13 @@ function App() {
             [@] batch running [ open ]
           </a>
         )}
-        {center ? (
+        <a className="text-link project-link" href="#/projects">
+          [ project / {project || "default"} ]
+        </a>
+        {status?.other_busy && <p className="note">worker busy in another project</p>}
+        {projects ? (
+          <Projects />
+        ) : center ? (
           <Overview />
         ) : batch ? (
           <Suspense fallback={<Loading />}>
@@ -153,7 +164,11 @@ function App() {
         </span>
         <span>
           worker /{" "}
-          {status ? (status.active || status.batch || status.benchmark ? "busy" : "idle") : "--"}
+          {status
+            ? status.other_busy || status.active || status.batch || status.benchmark
+              ? "busy"
+              : "idle"
+            : "--"}
         </span>
       </footer>
     </div>
