@@ -156,7 +156,7 @@ def routes(app, worker):
         ):
             raise HTTPException(422, "choose a local example and distinct configured model names")
         with worker.lock:
-            if worker.active or worker.comparing or worker.benchmark:
+            if worker.active or worker.comparing or worker.benchmark or worker.batch:
                 raise HTTPException(409, "worker is busy")
             folder = new_folder(root)
             batch = Batch(**plan.model_dump(), started=datetime.now(UTC).isoformat())

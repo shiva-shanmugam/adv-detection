@@ -804,3 +804,32 @@ def test_redundancy_on_training_sample(client, model):
     assert result["missed"] == ["t2"]
     assert result["flagged"] == ["t3", "t4"]
     assert next(v for v in result["variants"] if v["removed"] == "Component")["same"]
+
+
+def test_batch_serial_validation_and_failures(client, model):
+    from time import sleep
+
+    files = {f"{i}-{k}": v for i in range(2) for k, v in FILES.items()}
+    url = "/api/batches?cases=2"
+    invalid = client.post(url, files={**files, "1-held_out": ("bad", "{}")})
+    assert invalid.status_code == 422 and "case 2" in invalid.json()["detail"]
+    assert not model.calls and not client.get("/api/runs").json()
+    model.answers = iter(["invalid", FACTS, FIRST, SECOND])
+    model.block.clear()
+    try:
+        job = client.post(url, files=files)
+        assert job.status_code == 202
+        assert model.entered.wait(3)
+        assert client.get("/api/status").json()["batch"] == job.json()["id"]
+        assert client.post("/api/runs", files=FILES).status_code == 409
+        assert client.post(url, files=files).status_code == 409
+    finally:
+        model.block.set()
+    for _ in range(100):
+        if not client.get("/api/status").json()["batch"]:
+            break
+        sleep(0.05)
+    cases = client.get("/api/batches").json()[0]["cases"]
+    assert [c["status"] for c in cases] == ["failed", "complete"]
+    assert len(client.get("/api/runs").json()) == 2
+    assert "h1" not in json.dumps(model.calls)

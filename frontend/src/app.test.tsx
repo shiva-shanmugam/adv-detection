@@ -643,3 +643,35 @@ it("shows mapping gaps from current rule versions only", async () => {
   expect(container.textContent).toContain("T1")
   expect(container.textContent).not.toContain("T2")
 })
+
+it("sends exactly three files per batch case without review data", async () => {
+  const { Batches } = await import("./Batches")
+  let request: FormData | undefined
+  vi.stubGlobal("fetch", (url: string, opts: RequestInit) => {
+    if (url.includes("?cases=")) {
+      request = opts.body as FormData
+      return read({ id: "job" })
+    }
+    return read([])
+  })
+  await act(async () => root.render(<Batches status={{ model_ready: true, active: null }} />))
+  container.querySelectorAll("select").forEach((s, i) =>
+    act(() => {
+      s.value = String(i)
+      s.dispatchEvent(new Event("change", { bubbles: true }))
+    }),
+  )
+  await act(async () =>
+    container
+      .querySelector("form")!
+      .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })),
+  )
+  expect([...request!.keys()]).toEqual([
+    "0-advisory",
+    "0-training",
+    "0-held_out",
+    "1-advisory",
+    "1-training",
+    "1-held_out",
+  ])
+})

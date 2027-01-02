@@ -1,3 +1,5 @@
+import { lazy, Suspense } from "react"
+import { Loading } from "./common"
 import { Coverage } from "./Coverage"
 import { useEffect, useState } from "react"
 import { createRoot } from "react-dom/client"
@@ -14,11 +16,13 @@ import { Library } from "./Library"
 import { History } from "./History"
 import { RunDetail } from "./RunDetail"
 
+const Batches = lazy(() => import("./Batches").then((m) => ({ default: m.Batches })))
 function App() {
   const [hash, setHash] = useState(location.hash)
   const { value: status, error, refresh } = useApi<Status>("/status", 3500)
   const route = hash.match(/^#\/runs\/(\d{8}T\d{6}Z-[0-9a-f]{10})(\/live)?$/)
   const isHome = hash === "#/" || !hash
+  const batch = hash === "#/batches"
   const coverage = hash === "#/coverage"
   const bench = hash === "#/benchmarks"
   const rules = hash === "#/rules"
@@ -37,23 +41,25 @@ function App() {
     document.querySelector("main")?.focus({ preventScroll: true })
     window.scrollTo(0, 0)
     document.title =
-      (coverage
-        ? "coverage"
-        : isHome
-          ? "new run"
-          : isLibrary
-            ? "example library"
-            : route?.[2]
-              ? "live run"
-              : route
-                ? "run detail"
-                : isAnalytics
-                  ? "analytics"
-                  : rules
-                    ? "rule library"
-                    : bench
-                      ? "benchmarks"
-                      : "history") + " / adv-detection"
+      (batch
+        ? "batch evaluation"
+        : coverage
+          ? "coverage"
+          : isHome
+            ? "new run"
+            : isLibrary
+              ? "example library"
+              : route?.[2]
+                ? "live run"
+                : route
+                  ? "run detail"
+                  : isAnalytics
+                    ? "analytics"
+                    : rules
+                      ? "rule library"
+                      : bench
+                        ? "benchmarks"
+                        : "history") + " / adv-detection"
   }, [hash])
   return (
     <div className="shell">
@@ -67,6 +73,9 @@ function App() {
           </a>
           <a href="#/examples" aria-current={isLibrary ? "page" : undefined}>
             examples
+          </a>
+          <a href="#/batches" aria-current={batch ? "page" : undefined}>
+            batches
           </a>
           <a href="#/history" aria-current={hash === "#/history" ? "page" : undefined}>
             history
@@ -97,7 +106,16 @@ function App() {
             [@] benchmark running [ open ]
           </a>
         )}
-        {coverage ? (
+        {status?.batch && !batch && (
+          <a className="busy" href="#/batches">
+            [@] batch running [ open ]
+          </a>
+        )}
+        {batch ? (
+          <Suspense fallback={<Loading />}>
+            <Batches status={status} />
+          </Suspense>
+        ) : coverage ? (
           <Coverage />
         ) : bench ? (
           <Benchmarks busy={!!status?.benchmark} />
@@ -125,7 +143,8 @@ function App() {
           local model / {status ? (status.model_ready ? "configured" : "unavailable") : "--"}
         </span>
         <span>
-          worker / {status ? (status.active || status.benchmark ? "busy" : "idle") : "--"}
+          worker /{" "}
+          {status ? (status.active || status.batch || status.benchmark ? "busy" : "idle") : "--"}
         </span>
       </footer>
     </div>

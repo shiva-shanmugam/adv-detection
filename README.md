@@ -291,3 +291,9 @@ In **investigate events**, search the training or held-out timeline by outcome, 
 ## Rule optimization
 
 On a completed run choose **optimize rule** and **analyze conditions**. The same pySigma and Zircolite evaluator replays the selected rule on training events and removes each condition independently. Inspect recovered attacks, new false positives, lost detections and possible redundancy based on identical event IDs. No model, held-out access or saved-rule edits are involved. Removing multiple conditions together can give a different result.
+
+## Batch evaluation
+
+In **batches**, choose two to eight independent cases from the example library or select an advisory text file and two labelled JSONL files per case. Keep the combined upload below 64 MiB. Validation runs on every case before work starts. Each case uses a fresh local model and up to five attempts. Keep training data independent of held-out evidence across cases.
+
+The server processes one case at a time, continuing past individual model failures. You can close the tab and return to batch history. Keep the server running. Interrupted jobs do not resume automatically. Each started case links to a normal run and the private batch index lives in `runs/.batches`.

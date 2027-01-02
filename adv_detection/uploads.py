@@ -68,7 +68,9 @@ def validate(form: FormData, destination: Path, complete: bool) -> dict:
     return preview
 
 
-async def receive_files(request: Request, destination: Path, *, complete: bool) -> dict:
+async def receive_files(
+    request: Request, destination: Path, *, complete: bool, cases: int = 0
+) -> dict:
     if request.headers.get("content-type", "").split(";")[0] != "multipart/form-data":
         raise HTTPException(415, "multipart upload required")
     size = request.headers.get("content-length", "0")
@@ -85,11 +87,27 @@ async def receive_files(request: Request, destination: Path, *, complete: bool) 
 
     try:
         form = await MultiPartParser(
-            request.headers, bounded_stream(), max_files=3, max_fields=0
+            request.headers, bounded_stream(), max_files=3 * max(1, cases), max_fields=0
         ).parse()
     except (MultiPartException, ValueError):
         raise HTTPException(400, "invalid multipart upload") from None
     try:
+        if cases:
+            expected = {f"{i}-{field}" for i in range(cases) for field in FILES}
+            if set(form.keys()) != expected or len(form.multi_items()) != len(expected):
+                raise HTTPException(422, "each case needs three distinct files")
+            for i in range(cases):
+                parts = FormData({field: form[f"{i}-{field}"] for field in FILES})
+                folder = destination / str(i)
+                folder.mkdir()
+                try:
+                    await run_in_threadpool(validate, parts, folder, True)
+                except HTTPException as exc:
+                    message = exc.detail
+                    if isinstance(message, dict):
+                        message = f"{message['field']} / {message['message']}"
+                    raise HTTPException(exc.status_code, f"case {i + 1} / {message}") from None
+            return {}
         return await run_in_threadpool(validate, form, destination, complete)
     finally:
         await form.close()

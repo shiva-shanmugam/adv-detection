@@ -17,7 +17,7 @@ from fastapi.responses import JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
-from . import advisories, analysis, benchmark, imports, investigation, library
+from . import advisories, analysis, batches, benchmark, imports, investigation, library
 from .comparison import RULE_LIMIT, compare
 from .exports import ExportOptions, field_names, final_rule, render
 from .history import RUN_ID, Progress, artifact, details, directory, event_page, summary
@@ -58,6 +58,7 @@ class Worker:
         self.lock = Lock()
         self.comparing = False
         self.benchmark = None
+        self.batch = None
 
     @property
     def ready(self):
@@ -67,33 +68,39 @@ class Worker:
 
     def submit(self, incoming: Path, tries: int) -> str:
         with self.lock:
+            if self.batch:
+                raise HTTPException(409, "a batch is active")
             if self.benchmark:
                 raise HTTPException(409, "a benchmark is active")
             if self.comparing:
                 raise HTTPException(409, "a rule comparison is active")
             if self.active:
                 raise HTTPException(409, "a run is already active")
-            folder = new_folder(self.root)
-            for name, _ in FILES.values():
-                (incoming / name).rename(folder / name)
-            state = {"tries": tries, "events": [], "status": "running"}
-            save(folder / "progress.json", state)
-            save(
-                folder / "report.json",
-                {
-                    "started": datetime.now(UTC).isoformat(),
-                    "mode": "local LLM",
-                    "status": "running",
-                    "attempts": [],
-                },
-            )
-            self.active = folder.name
+            folder, state = self.prepare(incoming, tries)
             try:
                 Thread(target=self.execute, args=(folder, state), name="sigma-worker").start()
             except RuntimeError:
                 self.active = None
                 raise HTTPException(503, "could not start the run worker") from None
             return folder.name
+
+    def prepare(self, incoming, tries):
+        folder = new_folder(self.root)
+        for name, _ in FILES.values():
+            (incoming / name).rename(folder / name)
+        state = {"tries": tries, "events": [], "status": "running"}
+        save(folder / "progress.json", state)
+        save(
+            folder / "report.json",
+            {
+                "started": datetime.now(UTC).isoformat(),
+                "mode": "local LLM",
+                "status": "running",
+                "attempts": [],
+            },
+        )
+        self.active = folder.name
+        return folder, state
 
     def execute(self, folder, state):
         def progress(stage, **data):
@@ -173,7 +180,12 @@ def create_app(*, root: Path | None = None, model_path: Path | None = None, fact
 
     @app.get("/api/status")
     def status():
-        return {"active": worker.active, "model_ready": worker.ready, "benchmark": worker.benchmark}
+        return {
+            "active": worker.active,
+            "model_ready": worker.ready,
+            "benchmark": worker.benchmark,
+            "batch": worker.batch,
+        }
 
     @app.post("/api/preview")
     async def preview(request: Request):
@@ -272,7 +284,7 @@ def create_app(*, root: Path | None = None, model_path: Path | None = None, fact
 
     async def exclusive(task, *args):
         with worker.lock:
-            if worker.active or worker.comparing or worker.benchmark:
+            if worker.active or worker.comparing or worker.benchmark or worker.batch:
                 raise HTTPException(409, "a run or comparison is active")
             worker.comparing = True
         try:
@@ -340,6 +352,7 @@ def create_app(*, root: Path | None = None, model_path: Path | None = None, fact
         )
 
     benchmark.routes(app, worker)
+    batches.routes(app, worker)
     library.routes(app, root)
     imports.routes(app)
     advisories.routes(app)
