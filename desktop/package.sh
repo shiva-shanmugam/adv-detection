@@ -16,11 +16,22 @@ if find "$target" \( -iname '*.gguf' -o -name runs -o -name library.json -o -nam
     echo 'Unexpected local data in service'
     exit 1
 fi
-codesign --force --sign - "$app"
+if [ -n "${ADV_MAC_APP_IDENTITY:-}" ]; then
+    codesign --force --deep --options runtime --sign "$ADV_MAC_APP_IDENTITY" "$app"
+else
+    codesign --force --sign - "$app"
+fi
 codesign --verify --strict "$app"
 "$target/Resources/forge-service/forge-service" --check
-pkgbuild --component "$app" --install-location /Applications \
-    --identifier io.github.shiva-shanmugam.adv-detection --version 2.0.0 "$work/Adv-Detection-arm64.pkg"
+set --
+if [ -n "${ADV_MAC_INSTALLER_IDENTITY:-}" ]; then
+    set -- --sign "$ADV_MAC_INSTALLER_IDENTITY"
+fi
+pkgbuild "$@" --component "$app" --install-location /Applications \
+    --identifier io.github.shiva-shanmugam.adv-detection --version 3.0.0 "$work/Adv-Detection-arm64.pkg"
+if [ -n "${ADV_MAC_INSTALLER_IDENTITY:-}" ]; then
+    pkgutil --check-signature "$work/Adv-Detection-arm64.pkg"
+fi
 pkgutil --payload-files "$work/Adv-Detection-arm64.pkg" > "$work/files.txt"
 grep -q 'Contents/MacOS/AdvDetection$' "$work/files.txt"
 grep -q 'Contents/Resources/forge-service/forge-service$' "$work/files.txt"

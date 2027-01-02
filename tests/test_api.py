@@ -995,3 +995,27 @@ def test_plugins(client, tmp_path):
     assert len(result["all"]) == 3
     config.write_text('{"name":"bad","kind":"python"}')
     assert client.get("/api/plugins").status_code == 422
+
+
+def test_offline_migration(client, tmp_path):
+    from adv_detection.migrate import migrate
+
+    url = start(client)
+    finish(client, url)
+    client.post("/api/projects", json={"name": "audit"}).raise_for_status()
+    source = tmp_path / "runs"
+    target = tmp_path / "copy"
+    assert migrate(source, target)["runs"] == 1 and not target.exists()
+    assert migrate(source, target, apply=True)["copied"]
+    assert (target / ".projects" / "audit").is_dir()
+    name = url.split("/")[-1]
+    assert (source / name / "report.json").read_bytes() == (
+        target / name / "report.json"
+    ).read_bytes()
+    with pytest.raises(ValueError):
+        migrate(source, target, apply=True)
+    with pytest.raises(ValueError):
+        migrate(source, source / "backup", apply=True)
+    (source / "link").symlink_to(target)
+    with pytest.raises(ValueError):
+        migrate(source, tmp_path / "next", apply=True)

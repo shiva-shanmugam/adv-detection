@@ -11,6 +11,7 @@ npm --prefix frontend run build
 import json
 import os
 import tomllib
+import plistlib
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -20,6 +21,9 @@ from adv_detection.api import create_app
 version = tomllib.loads(Path("pyproject.toml").read_text())["project"]["version"]
 for name in ("package.json", "package-lock.json"):
     assert json.loads((Path("frontend") / name).read_text())["version"] == version
+assert plistlib.loads(Path("desktop/Info.plist").read_bytes())["CFBundleShortVersionString"] == version
+for path, marker in [("desktop/package.sh","--version "),("desktop/windows.iss","AppVersion="),("desktop/portable_build.py","Version: ")]:
+    assert marker+version in Path(path).read_text()
 if os.getenv("GITHUB_REF_TYPE") == "tag":
     assert os.environ["GITHUB_REF_NAME"] == "v" + version
 with TemporaryDirectory() as root:

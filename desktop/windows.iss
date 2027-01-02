@@ -1,7 +1,7 @@
 [Setup]
 AppId=io.github.shiva-shanmugam.adv-detection
 AppName=Adv Detection
-AppVersion=2.0.0
+AppVersion=3.0.0
 DefaultDirName={localappdata}\Programs\Adv Detection
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible

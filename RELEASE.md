@@ -1,28 +1,20 @@
-# adv-detection v2.0.0
+# Adv Detection v3.0.0
 
-This release extends the local workflow from a security advisory and labelled JSONL recordings through an evaluated Sigma rule, analyst review and query export.
+The third release line adds project-specific workspaces, a command center, local knowledge retrieval, training-only suggestions and private evidence exports. The scoring engine still selects rules on training data and evaluates the frozen winner on the separate held-out split.
 
-## Getting started
+## Install
 
-1. Download the source bundle and SHA256SUMS. Check the archive with `sha256sum -c SHA256SUMS` on Linux or `shasum -a 256 -c SHA256SUMS` on macOS, then extract it.
-2. Use Python 3.12, Node.js 22.12+ with npm, a C/C++ toolchain and a POSIX shell. Run `./setup.sh` from the extracted project. This step downloads dependencies.
-3. Set `ADV_MODEL` to a trusted local ChatML GGUF or place it at `model.gguf`. No model weights are distributed. For a model-free evaluation and test environment use `./setup.sh --no-llm`.
-4. Run `./start.sh` and open http://127.0.0.1:8000. Start with one of five synthetic examples. Run `./verify.sh` to check the installation.
+Use Python 3.12 and Node 22.12+ with a C/C++ toolchain. From a source checkout run `./setup.sh`, choose a trusted ChatML GGUF through `ADV_MODEL`, then run `./start.sh`. The service listens on loopback only. Use `./verify.sh` to test the installation. Model weights and customer data are excluded. The README documents platform-specific installer builds.
 
-## New in version 2
+The [desktop workflow](.github/workflows/desktop.yml) produces a macOS arm64 package, Windows x64 installer and Ubuntu amd64 package. Use a successful run on main. Check the downloaded installers with `sha256sum -c SHA256SUMS` or `shasum -a 256 -c SHA256SUMS`. Verify each signed build attestation with `gh attestation verify <installer> --repo shiva-shanmugam/adv-detection`. Only trust results for the intended commit and workflow. The [GitHub attestation action](https://github.com/actions/attest) signs build provenance. Platform publisher certificates are separate.
 
-- Import recorded Windows, Linux and cloud logs, review field conversions and verify the split.
-- Read CVE, NVD, CSAF and vendor advisories locally.
-- Investigate timelines, correlate event pairs, annotate evidence and check ATT&CK mapping gaps.
-- Measure the effect of individual conditions on training events. Run serial batches and check versioned YAML collections in CI.
-- Build a native macOS app for Apple Silicon from source. The installer is local, unsigned and separate from this source archive.
+## Upgrade and rollback
 
-## Retained features
+1. Stop the server and desktop app. Keep a separate backup of your private data, including dot directories. Never use the repository itself as a migration source.
+2. With the new source environment installed run `.venv/bin/python -m adv_detection.migrate runs runs-v3` for a read-only check. Replace the paths for custom installations. The destination must be new, outside the source and have an existing parent.
+3. Repeat with `--apply` to copy the complete data root. The utility checks saved reports, compares SHA-256 inventories, and refuses links, model files and leftover temporary uploads. A failed check leaves the original in place.
+4. Launch with `ADV_RUNS="$PWD/runs-v3" ./start.sh`. Confirm the default project, other projects, rule library and notes. For rollback stop the service and start the previous version against the untouched original. New work stays in the copy.
 
-- Training-only revision, a frozen held-out evaluation and per-event explanations.
-- Analyst decisions, baseline comparisons, offline Splunk, Elastic and Sentinel query exports, and quality analytics.
-- Versioned rule approvals, an optional subset of MITRE ATT&CK mappings, regression testing, PDF assessments and repeatability benchmarks.
+## Limitations
 
-## Upgrade and limits
-
-Stop the old server and back up your private run directory before upgrading. Use `ADV_RUNS` to point the new checkout to that directory. Run setup again to install the import and reporting dependencies. Existing run folders remain readable. The desktop app has separate storage. Original CLI runs without retained logs have limited inspection and comparison features. Keep exports private and verify them against your local schema. No live SIEM, model server, exploit traffic or network target is needed.
+The [benchmark](docs/benchmark.md) uses five synthetic cases. Independent validation remains pending. Reused datasets and application-level project separation do not establish generalization or multi-user isolation. Rule grades are advisory. Keep reports, exported rules and sensitive evidence private.

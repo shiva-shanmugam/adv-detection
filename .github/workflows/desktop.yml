@@ -55,3 +55,34 @@ jobs:
             dist/*.deb
             dist/*.exe
           if-no-files-found: error
+
+  provenance:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: adv-detection-*
+          merge-multiple: true
+          path: packages
+      - name: Verify all installer types and record checksums
+        working-directory: packages
+        run: |
+          test -s Adv-Detection-arm64.pkg
+          test -s Adv-Detection-x64.exe
+          test -s adv-detection-amd64.deb
+          sha256sum *.deb *.pkg *.exe > SHA256SUMS
+      - uses: actions/attest@v4
+        with:
+          subject-path: 'packages/*'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-installers
+          path: packages/
+          if-no-files-found: error

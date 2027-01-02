@@ -12,3 +12,4 @@ frontend/dist/
 *.tsbuildinfo
 /dist/
 /build/
+/runs-v*/

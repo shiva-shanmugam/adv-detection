@@ -1,4 +1,4 @@
-# Local Sigma evaluations · v2.0.0
+# Local Sigma evaluations · v3.0.0
 
 Draft and test a single-event Sigma rule against previously recorded JSONL. The evaluator uses pySigma and Zircolite in Python. Drafting uses a local ChatML GGUF file through llama.cpp. No model server, external inference API, log collection, or traffic generation is involved.
 
@@ -413,3 +413,9 @@ python desktop/portable_build.py
 ```
 
 The packager runs the bundled evaluation check before generating the installer in `dist/`. Model weights are excluded.
+
+## Release and migration
+
+Follow the [upgrade guide](RELEASE.md) for a read-only migration check, verified copy, rollback and build provenance. The previous [v2.0.0 source release](https://github.com/shiva-shanmugam/adv-detection/releases/tag/v2.0.0) remains available.
+
+The desktop workflow publishes a combined installer artifact with hashes after the platform builds and signs provenance through [GitHub artifact attestations](https://github.com/actions/attest). Local builds are unsigned by default. For a local certificate-backed build, macOS accepts `ADV_MAC_APP_IDENTITY` and `ADV_MAC_INSTALLER_IDENTITY` naming existing keychain identities. On Windows use `ADV_WINDOWS_CERT` with the certificate thumbprint and SignTool on PATH. These options require existing trusted credentials. The scripts do not request, store or distribute private keys. Apple notarization is a separate distribution step.

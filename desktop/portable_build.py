@@ -1,5 +1,6 @@
 """Run with the project's dev, llm and desktop extras installed."""
 
+import os
 import shutil
 import subprocess
 import sys
@@ -25,13 +26,19 @@ Categories=Utility;
 """)
     (root / "DEBIAN").mkdir()
     (root / "DEBIAN/control").write_text("""Package: adv-detection
-Version: 2.0.0
+Version: 3.0.0
 Architecture: amd64
 Maintainer: Adv Detection <maintainers@localhost>
 Depends: libc6 (>= 2.39), libx11-6, libxext6, libxrender1, libxft2, libfontconfig1, libgomp1, xdg-utils
 Description: Offline Sigma evaluation and analyst workspace
 """)
     run("dpkg-deb", "--root-owner-group", "--build", root, "dist/adv-detection-amd64.deb")
+
+
+def sign(path):
+    if thumbprint := os.environ.get("ADV_WINDOWS_CERT"):
+        run("signtool", "sign", "/sha1", thumbprint, "/fd", "SHA256", path)
+        run("signtool", "verify", "/pa", path)
 
 
 def build():
@@ -86,10 +93,12 @@ def build():
         if sys.platform == "linux":
             linux(source, work)
         else:
+            sign(source / "adv-detection.exe")
             run(
                 shutil.which("iscc") or r"C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
                 "desktop/windows.iss",
             )
+            sign("dist/Adv-Detection-x64.exe")
 
 
 if __name__ == "__main__":
