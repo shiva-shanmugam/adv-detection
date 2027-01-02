@@ -324,3 +324,13 @@ This runs the web and evaluator tests, bundles the local service and builds `dis
 Open the app and pick a trusted local ChatML GGUF file. Cancel to browse without a model. **Adv Detection → Choose local model** saves a new selection for the next launch. The header check recognizes GGUF but cannot guarantee compatibility. Weights stay where you placed them. The native window connects to a private service on a dynamically assigned `127.0.0.1` port. **Show runs** opens `~/Library/Application Support/Adv Detection/runs`. This storage is separate from a checkout's web history. Leave the app open through active work.
 
 To verify the native window in a logged-in desktop session, run `"dist/Adv Detection.app/Contents/MacOS/AdvDetection" --smoke-test`. The check opens the app without displaying the window, uses a temporary run folder, checks the intake form and status endpoint, prints `native window check passed` on success and exits.
+
+## Local validation
+
+Use frozen, independently labelled recordings with known provenance. Choose the rule and success criteria before evaluating. The source flag is an analyst declaration. The runner cannot independently certify it. Never relabel or tune on a final test set.
+
+```sh
+.venv/bin/python -m adv_detection.validation --train examples/train.jsonl --held-out examples/held-out.jsonl --source synthetic --rule examples/baseline.yml
+```
+
+For real cases replace the file paths and set `--source independently-labelled` or `--source unknown`. Replace `--rule ...` with `--model model.gguf --advisory notice.txt` to benchmark drafting. The JSON report contains UTF-8 input digests, counts, rates, wall time and model-call time including first load. Undefined ratios are null. Temporary run artifacts are removed. Keep private dataset fingerprints local.
