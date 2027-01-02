@@ -10,3 +10,4 @@ runs/
 frontend/node_modules/
 frontend/dist/
 *.tsbuildinfo
+/dist/

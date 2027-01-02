@@ -22,6 +22,7 @@ dependencies = [
 
 [project.optional-dependencies]
 llm = ["llama-cpp-python==0.3.38"]
+desktop = ["pyinstaller==6.22.3"]
 dev = ["pypdf>=5,<7", "pytest>=8", "ruff>=0.14", "httpx2>=2,<3"]
 
 [project.scripts]

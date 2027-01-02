@@ -2,7 +2,7 @@
 
 Draft and test a single-event Sigma rule against previously recorded JSONL. The evaluator uses pySigma and Zircolite in Python. Drafting uses a local ChatML GGUF file through llama.cpp. No model server, external inference API, log collection, or traffic generation is involved.
 
-[Release notes](RELEASE.md) · [Setup](#setup) · [Start the web app](#start-the-web-app) · [Example library](#example-library) · [Screenshots](#screenshots) · [CLI](#cli) · [Input format](#input-contract)
+[Release notes](RELEASE.md) · [macOS app](#macos-app) · [Setup](#setup) · [Start the web app](#start-the-web-app) · [Example library](#example-library) · [Screenshots](#screenshots) · [CLI](#cli) · [Input format](#input-contract)
 
 ## Setup
 
@@ -309,3 +309,18 @@ Use **rules → download collection** to get every approved version as YAML with
 Each entry names a `<name>-v<version>.yml` and up to ten local run IDs. The check fails on newly missed attacks or new false positives by event ID on either split. It needs the referenced private run folders. For portable CI, replace private references with `"examples": ["orchard-vault"]` or matching example directory names. These cases require zero misses and false positives on both splits. Every rule file must be listed exactly once. Exit codes are 0 for pass, 1 for regressions and 2 for invalid checks.
 
 The [tracked collection](rules/collection.json) is checked by `./verify.sh` and GitHub Actions. Keep fresh data for independent validation after regression testing.
+
+## macOS app
+
+The macOS build targets Apple Silicon and macOS 15 or later. Build on a Mac with Swift 6 and the Xcode command line tools. After the normal setup, run these commands from the repository root.
+
+```sh
+.venv/bin/python -m pip install -e '.[desktop]'
+./desktop/build.sh
+```
+
+This runs the web and evaluator tests, bundles the local service and builds `dist/Adv Detection.app`, `dist/Adv-Detection-arm64.pkg` and `dist/SHA256SUMS`. The app includes its runtime, web assets and synthetic examples. It requires no separate Python, Node or model server after packaging. The build uses an ad hoc app signature. The local installer is unsigned and has no Apple notarization. Do not treat it as a signed distribution release.
+
+Open the app and pick a trusted local ChatML GGUF file. Cancel to browse without a model. **Adv Detection → Choose local model** saves a new selection for the next launch. The header check recognizes GGUF but cannot guarantee compatibility. Weights stay where you placed them. The native window connects to a private service on a dynamically assigned `127.0.0.1` port. **Show runs** opens `~/Library/Application Support/Adv Detection/runs`. This storage is separate from a checkout's web history. Leave the app open through active work.
+
+To verify the native window in a logged-in desktop session, run `"dist/Adv Detection.app/Contents/MacOS/AdvDetection" --smoke-test`. The check opens the app without displaying the window, uses a temporary run folder, checks the intake form and status endpoint, prints `native window check passed` on success and exits.

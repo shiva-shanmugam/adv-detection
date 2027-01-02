@@ -1,8 +1,8 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")"
-.venv/bin/python -m ruff check adv_detection tests
-.venv/bin/python -m ruff format --check adv_detection tests
+.venv/bin/python -m ruff check adv_detection tests desktop
+.venv/bin/python -m ruff format --check adv_detection tests desktop
 .venv/bin/python -m pytest -q
 .venv/bin/python -m adv_detection.collection rules
 npm --prefix frontend test
