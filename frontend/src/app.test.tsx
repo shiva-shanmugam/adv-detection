@@ -683,3 +683,24 @@ it("keeps confidence conservative on small and empty samples", async () => {
   expect(interval(0, 2)![1]).toBeCloseTo(0.6576, 3)
   expect(interval(200, 200)![0]).toBeGreaterThan(0.98)
 })
+
+it("tracks frozen candidate changes without bridging a failed run", async () => {
+  const { Drift } = await import("./Drift")
+  const first = { detected: 2, missed: 0, flagged: 0, benign_clear: 1 }
+  const second = { ...first, detected: 1, missed: 1 }
+  act(() =>
+    root.render(
+      <Drift
+        rows={[
+          { id: "b", counts: second },
+          { id: "a", counts: first },
+          { id: "c" },
+          { id: "d", counts: first },
+        ]}
+      />,
+    ),
+  )
+  expect(container.textContent).toContain("decline 50.0 pp")
+  expect(container.textContent).toContain("comparison failed")
+  expect(container.textContent).not.toContain("increase")
+})

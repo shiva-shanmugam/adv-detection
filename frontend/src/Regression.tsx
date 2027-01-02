@@ -1,3 +1,4 @@
+import { Drift } from "./Drift"
 import { useState, type FormEvent } from "react"
 import { api, useApi, type Summary, type Counts } from "./api"
 import { ErrorLine, Loading, time, short } from "./common"
@@ -71,6 +72,15 @@ function Suite({ path }: { path: string }) {
       {problem && <ErrorLine>{problem}</ErrorLine>}
       {results && (
         <>
+          {results.length > 1 && (
+            <Drift
+              rows={results.map((r) => ({
+                id: r.run,
+                started: rows.find((row) => row.id === r.run)?.started,
+                counts: "error" in r ? undefined : r.held_out.candidate,
+              }))}
+            />
+          )}
           <p className="note" role="status">
             original -&gt; candidate / detected, missed, false positives. first 10 ids per category.
           </p>

@@ -364,3 +364,7 @@ In run detail open **related approved rules**. Only the latest approved version 
 ## Rule quality
 
 Run detail shows seven equally weighted checks. Specificity looks for distinct fields and an exact condition. Maintenance checks repeated alternatives and a readability threshold of six conditions and six alternatives per condition. Portability renders each of the three supported query formats locally. These heuristics describe structure. Review false positives and misses separately.
+
+## Drift monitoring
+
+Under **rules → regression tests**, select at least two comparable runs. The held-out drift view replays one approved candidate across the selected datasets in run order. It shows precision, recall and F1 and highlights declines from the adjacent run. Missing ratios and failed replays break comparisons. Dataset order reflects run creation time, which may differ from event time. This is an on-demand check.
