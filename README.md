@@ -334,3 +334,7 @@ Use frozen, independently labelled recordings with known provenance. Choose the 
 ```
 
 For real cases replace the file paths and set `--source independently-labelled` or `--source unknown`. Replace `--rule ...` with `--model model.gguf --advisory notice.txt` to benchmark drafting. The JSON report contains UTF-8 input digests, counts, rates, wall time and model-call time including first load. Undefined ratios are null. Temporary run artifacts are removed. Keep private dataset fingerprints local.
+
+## Data quality
+
+New run checks both files for exact event overlap, repeated rows beyond the first, conflicting labels on identical payloads, single-class splits and missing or empty fields. Fingerprints ignore ID, label and key order. The warnings cannot establish ground truth or detect every related event. Review source provenance before starting. No log edits are automatic.

@@ -8,6 +8,7 @@ from starlette.datastructures import FormData, UploadFile
 from starlette.formparsers import MultiPartException, MultiPartParser
 
 from .inputs import ADVISORY_LIMIT, LOG_LIMIT, check_split, load_records, read_text
+from .quality import audit
 
 FILES = {
     "advisory": ("advisory.txt", ADVISORY_LIMIT),
@@ -65,6 +66,8 @@ def validate(form: FormData, destination: Path, complete: bool) -> dict:
             check_split(records["training"], records["held_out"])
         except ValueError as exc:
             raise invalid("held_out", str(exc)) from None
+    if not complete and len(records) == 2:
+        preview["quality"] = audit(**records)
     return preview
 
 

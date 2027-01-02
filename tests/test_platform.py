@@ -17,3 +17,15 @@ def test_validation():
     assert result["inputs"]["held_out"] != result["inputs"]["training"]
     with pytest.raises(ValueError):
         validate(EX / "train.jsonl", EX / "train.jsonl", source="unknown", rule=EX / "baseline.yml")
+
+
+def test_audit_ignores_identity_and_field_order():
+    from adv_detection.inputs import Record
+    from adv_detection.quality import audit
+
+    a = Record(id="a", label="malicious", event={"A": 1, "B": False})
+    b = Record(id="b", label="benign", event={"B": False, "A": 1})
+    c = Record(id="c", label="benign", event={"A": None})
+    result = audit([a], [b, b, c])
+    assert result["overlap"] == result["conflicts"] == 1
+    assert result["held_out"] == dict(duplicates=1, single_class=True, missing={"A": 1, "B": 1})

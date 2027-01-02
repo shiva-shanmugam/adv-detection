@@ -15,7 +15,10 @@ const inputs = [
 ] as const
 type Field = (typeof inputs)[number]["key"]
 type Files = Partial<Record<Field, File>>
-type Preview = Partial<Record<Field, { text: string; count?: number; malicious?: number }>>
+type Audit = { duplicates: number; single_class: boolean; missing: Record<string, number> }
+type Preview = {
+  quality?: { training: Audit; held_out: Audit; overlap: number; conflicts: number }
+} & Partial<Record<Field, { text: string; count?: number; malicious?: number }>>
 
 function form(files: Files) {
   const data = new FormData()
@@ -281,6 +284,36 @@ export function NewRun({ status, library }: { status?: Status; library?: boolean
         </div>
         <Globe />
       </div>
+      {preview.quality && (
+        <section>
+          <Heading>data quality</Heading>
+          <p className={preview.quality.overlap || preview.quality.conflicts ? "attention" : ""}>
+            {preview.quality.overlap} event patterns shared across splits /{" "}
+            {preview.quality.conflicts} patterns with conflicting labels
+          </p>
+          <p className="note">
+            review possible leakage and label errors. identical fields can also reflect separate
+            events. values and labels stay unchanged.
+          </p>
+          {(["training", "held_out"] as const).map((k) => {
+            const a = preview.quality![k]
+            return (
+              <details className="comparison" key={k}>
+                <summary>
+                  {k} / {a.duplicates} repeats / {Object.keys(a.missing).length} incomplete fields{" "}
+                  {a.single_class ? " / only one class" : ""}
+                </summary>
+                <p className="note">missing, null or empty values per observed field</p>
+                {Object.entries(a.missing).map(([key, n]) => (
+                  <p key={key}>
+                    {key} / {n}
+                  </p>
+                ))}
+              </details>
+            )
+          })}
+        </section>
+      )}
       {selected && (
         <section className="preview" id="preview" tabIndex={-1} aria-label="file preview">
           <Heading>file preview</Heading>
