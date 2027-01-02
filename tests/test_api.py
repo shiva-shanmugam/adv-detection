@@ -701,3 +701,50 @@ def test_vendor_notice_example(client, model):
     result = client.post("/api/preview", files={**FILES, "advisory": ("advisory.txt", text)})
     assert result.json()["advisory"]["text"] == text
     assert not model.calls
+
+
+def test_correlate_split(client, model):
+    url = start(client)
+    finish(client, url)
+    query = dict(
+        split="training",
+        group="Component",
+        field="Action",
+        first="Export",
+        second="BulkExport",
+        window=1,
+    )
+    data = client.post(url + "/correlate", json=query).json()
+    assert data["matches"] == [dict(first="t1", second="t2", distance=1, group="Vault")]
+    assert (
+        client.post(url + "/correlate", json={**query, "split": "held-out"}).json()["matches"][0][
+            "first"
+        ]
+        == "h1"
+    )
+    assert client.post(url + "/correlate", json={**query, "time": "Missing"}).status_code == 422
+    assert len(model.calls) == 3
+
+
+def test_sequence_time_and_identity():
+    from adv_detection.analysis import Sequence, correlate
+    from adv_detection.inputs import Record
+
+    query = Sequence(
+        split="training", group="User", field="Action", first="a", second="b", time="Time", window=2
+    )
+    rows = [
+        Record(id=str(i), label="benign", event=dict(User=u, Action=a, Time=t))
+        for i, (u, a, t) in enumerate(
+            [
+                ("u", "b", "2026-01-01T00:00:03Z"),
+                ("v", "a", "2026-01-01T00:00:02Z"),
+                ("u", "a", "2026-01-01T01:00:01+01:00"),
+                ("u", "b", "invalid"),
+                ("u", "b", "2026-01-01T00:00:04Z"),
+            ]
+        )
+    ]
+    assert correlate(rows, query) == dict(
+        count=1, skipped=1, matches=[dict(first="2", second="0", distance=2, group="u")]
+    )

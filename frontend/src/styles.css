@@ -1552,3 +1552,26 @@ nav a {
 .advisory-editor textarea {
   line-height: 1.55;
 }
+.query-grid {
+  margin: 18px 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 16px;
+  border: 0;
+  padding: 0;
+  min-width: 0;
+  align-items: end;
+  font-size: 14px;
+}
+.query-grid label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.query-grid input,
+.query-grid select {
+  min-width: 0;
+  background: black;
+  padding: 9px;
+  border: 1px solid var(--line);
+}

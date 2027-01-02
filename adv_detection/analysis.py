@@ -1,0 +1,93 @@
+"""Local post-run analysis. Never feeds results back to the generator."""
+
+from datetime import UTC, datetime
+from typing import Literal
+
+from fastapi import HTTPException
+from pydantic import Field
+
+from .comparison import _logs
+from .history import directory, summary
+from .inputs import FieldName, StrictModel
+
+Split = Literal["training", "held-out"]
+
+
+def dataset(folder, split):
+    if summary(folder, None)["status"] != "complete":
+        raise HTTPException(409, "choose a completed run")
+    try:
+        return _logs(folder / f"{split}.jsonl")
+    except (OSError, ValueError):
+        raise HTTPException(422, "invalid saved events") from None
+
+
+def instant(value):
+    if isinstance(value, str):
+        try:
+            stamp = datetime.fromisoformat(value)
+            if stamp.tzinfo:
+                return stamp.astimezone(UTC)
+        except (ValueError, OverflowError):
+            pass
+    return None
+
+
+class Sequence(StrictModel):
+    split: Split
+    group: FieldName
+    field: FieldName
+    first: str = Field(min_length=1, max_length=256)
+    second: str = Field(min_length=1, max_length=256)
+    time: FieldName | None = None
+    window: int = Field(ge=1, le=604800)
+
+
+def correlate(rows, query):
+    eligible = []
+    for pos, row in enumerate(rows):
+        group = row.event.get(query.group)
+        value = row.event.get(query.field)
+        stamp = instant(row.event.get(query.time)) if query.time else pos
+        if type(group) not in (int, str) or group == "" or value is None or stamp is None:
+            continue
+        eligible.append((stamp, pos, group, str(value)))
+    if not eligible:
+        raise HTTPException(422, "no events with the specified fields and valid ordering")
+    latest = {}
+    matches = []
+    count = 0
+    for stamp, pos, group, value in sorted(eligible):
+        if value == query.second and group in latest:
+            start, i = latest[group]
+            distance = (stamp - start).total_seconds() if query.time else pos - i
+            if distance <= query.window:
+                count += 1
+                if count <= 50:
+                    matches.append(
+                        {
+                            "first": rows[i].id,
+                            "second": rows[pos].id,
+                            "distance": distance,
+                            "group": str(group)[:256],
+                        }
+                    )
+        if value == query.first:
+            latest[group] = (stamp, pos)
+    return {"matches": matches, "count": count, "skipped": len(rows) - len(eligible)}
+
+
+def routes(app, root):
+    from starlette.concurrency import run_in_threadpool
+
+    from .library import payload
+
+    def search(folder, query):
+        return correlate(dataset(folder, query.split), query)
+
+    from fastapi import Request
+
+    @app.post("/api/runs/{run_id}/correlate")
+    async def sequence(run_id: str, request: Request):
+        query = await payload(request, Sequence)
+        return await run_in_threadpool(search, directory(root, run_id), query)

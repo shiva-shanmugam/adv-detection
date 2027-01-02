@@ -275,3 +275,7 @@ On **new run**, choose **import advisory**. Try [the fictional vendor notice](ex
 The importer reads selected fields locally. It does not fetch links, verify authenticity, perform full schema validation or infer whether a product is affected. Descriptions prefer English, falling back to the first entry. Unsupported or rejected records stop the import. Review exclusions, version bounds and missing trace details before use.
 
 Input limits are 2 MiB, 100 records and 4 MiB of extracted text. Edit an oversized draft down to 16 KiB before applying it. Changing records retains edits until you leave the importer or load another source.
+
+## Sequence correlation
+
+In a completed run open **correlate events**. On the Orchard Vault example, group by `Component` and look for `Action` changing from `Export` to `BulkExport` within 1 row. The nearest preceding first step can match multiple second steps. Set a timestamp field for elapsed seconds using timezone-aware ISO times, with file order breaking ties. Otherwise distance is measured in source positions. The view shows the first 50 pairs and counts skipped records missing usable fields. This is an exploratory search on one split and never alters Sigma scores.
