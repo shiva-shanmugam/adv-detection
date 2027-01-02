@@ -380,3 +380,7 @@ Open **overview** to see completed runs, held-out recall, pending false positive
 ## Project workspaces
 
 The **project** link opens the local project picker. Existing runs stay in the default folder. Named projects have separate runs, reviews, evidence, rule libraries, benchmarks and batch histories under `runs/.projects/<name>`. Each tab keeps an explicit project in its URL. The server shares a single worker across projects. These are organizational boundaries on a trusted single-user computer. They do not provide access control between users. Back up the whole root, including dot directories.
+
+## Private evidence reports
+
+Under **investigate events** download the investigation ZIP with the assessment PDF, exact rule, SHA-256 checksums and a JSON timeline of pinned records. It includes extracted facts, split, outcome, source position, saved note and any associated false-positive decision. Timed records sort by UTC EventTime. The JSON lines are reserialized from retained events. Preserve originals separately. Limit each split to 200 pins and total event text to 8 MiB. Treat the archive as sensitive.

@@ -954,3 +954,27 @@ def test_project_namespaces_and_worker(client, model, tmp_path):
     assert client.get("/api/overview").json()["completed"] == 0
     (tmp_path / "runs" / ".projects" / "alias").symlink_to(tmp_path / "runs")
     assert client.get("/api/project/alias/runs").status_code == 404
+
+
+def test_casefile_contains_only_pins(client):
+    import hashlib
+    from io import BytesIO
+    from zipfile import ZipFile
+
+    url = start(client)
+    finish(client, url)
+    for key, pin in [("h1", True), ("h2", False)]:
+        client.post(
+            url + "/notes",
+            json=dict(
+                split="held-out", event_id=key, previous=None, pinned=pin, text="private-" + key
+            ),
+        ).raise_for_status()
+    with ZipFile(BytesIO(client.get(url + "/investigation.zip").content)) as archive:
+        for line in archive.read("SHA256SUMS").decode().splitlines():
+            digest, name = line.split()
+            assert hashlib.sha256(archive.read(name)).hexdigest() == digest
+        report = json.loads(archive.read("investigation.json"))
+        assert "private-h2" not in str(report)
+        assert report["evidence"][0]["note"]["text"] == "private-h1"
+        assert len(report["evidence"]) == 1

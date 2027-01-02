@@ -83,7 +83,7 @@ class Search(StrictModel):
     offset: int = Field(default=0, ge=0)
 
 
-def timeline(folder, query):
+def timeline(folder, query, *, limit=20):
     rows = dataset(folder, query.split)
     report = summary(folder, None)
     path = (
@@ -136,7 +136,7 @@ def timeline(folder, query):
                 note=n,
                 line=rows[i].model_dump_json(),
             )
-            for _, t, i, kind, n in found[query.offset : query.offset + 20]
+            for _, t, i, kind, n in found[query.offset : query.offset + limit]
         ],
     }
 

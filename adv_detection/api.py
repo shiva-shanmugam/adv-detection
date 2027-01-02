@@ -22,6 +22,7 @@ from . import (
     analysis,
     batches,
     benchmark,
+    casefile,
     collection,
     imports,
     investigation,
@@ -386,6 +387,10 @@ def create_app(
             return render(rule, options)
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from None
+
+    @app.get("/api/runs/{run_id}/investigation.zip")
+    def investigation_report(run_id: str):
+        return casefile.export(directory(root, run_id))
 
     @app.get("/api/runs/{run_id}/report.pdf")
     def report_pdf(run_id: str):

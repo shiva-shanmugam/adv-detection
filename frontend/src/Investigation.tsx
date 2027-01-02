@@ -1,3 +1,4 @@
+import { apiRoot } from "./api"
 import { useState, type FormEvent } from "react"
 import { api } from "./api"
 import { ErrorLine, Loading } from "./common"
@@ -69,6 +70,13 @@ export function Investigation({ run }: { run: string }) {
   return (
     <details className="comparison">
       <summary>investigate events</summary>
+      <p className="note">
+        private report / includes pinned JSON records, their notes and decisions, assessment PDF,
+        rule and checksums. up to 200 pins per split and 8 MiB of event text.
+      </p>
+      <a className="outline" href={apiRoot + url + "/investigation.zip"} download>
+        [ download evidence report ]
+      </a>
       <p className="note">
         selected rule / file order or earliest time first. missing times appear last. search ids,
         event text and local notes. pins and notes stay outside evaluation.
