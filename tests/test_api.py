@@ -833,3 +833,31 @@ def test_batch_serial_validation_and_failures(client, model):
     assert [c["status"] for c in cases] == ["failed", "complete"]
     assert len(client.get("/api/runs").json()) == 2
     assert "h1" not in json.dumps(model.calls)
+
+
+def test_collection_roundtrip(client, tmp_path):
+    from io import BytesIO
+    from zipfile import ZipFile
+
+    from adv_detection.collection import check
+
+    url = start(client)
+    finish(client, url)
+    run = url.split("/")[-1]
+    assert (
+        client.post(
+            "/api/library", json=dict(name="rule", run=run, tags=[], previous=0)
+        ).status_code
+        == 201
+    )
+    out = tmp_path / "collection"
+    with ZipFile(BytesIO(client.get("/api/collection.zip").content)) as bundle:
+        assert sorted(bundle.namelist()) == ["collection.json", "rule-v1.yml"]
+        bundle.extractall(out)
+    results = check(out, tmp_path / "runs")
+    assert len(results) == 2 and all(r["flags"] == r["misses"] == 0 for r in results)
+    (out / "rule-v1.yml").write_bytes((EXAMPLES / "baseline.yml").read_bytes())
+    assert all(r["flags"] and r["misses"] for r in check(out, tmp_path / "runs"))
+    (out / "extra.yml").touch()
+    with pytest.raises(ValueError):
+        check(out, tmp_path / "runs")

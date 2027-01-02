@@ -150,6 +150,11 @@ export function Library() {
             _
           </span>
         </h1>
+        {!!value?.length && (
+          <a className="outline" href="/api/collection.zip" download>
+            [ download collection ]
+          </a>
+        )}
         <button className="outline" onClick={refresh}>
           [ refresh ]
         </button>

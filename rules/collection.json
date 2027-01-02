@@ -1,0 +1,10 @@
+{
+  "format": 1,
+  "rules": [
+    {
+      "name": "vault-exports",
+      "version": 1,
+      "examples": ["orchard-vault"]
+    }
+  ]
+}

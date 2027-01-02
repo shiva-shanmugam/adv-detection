@@ -1,0 +1,14 @@
+title: Unapproved Orchard Vault export
+status: test
+logsource:
+  category: application
+detection:
+  selection:
+    Component: Vault
+    Action:
+      - Export
+      - BulkExport
+    Outcome: Allowed
+    Approval: Missing
+  condition: selection
+level: medium

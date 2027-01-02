@@ -297,3 +297,15 @@ On a completed run choose **optimize rule** and **analyze conditions**. The same
 In **batches**, choose two to eight independent cases from the example library or select an advisory text file and two labelled JSONL files per case. Keep the combined upload below 64 MiB. Validation runs on every case before work starts. Each case uses a fresh local model and up to five attempts. Keep training data independent of held-out evidence across cases.
 
 The server processes one case at a time, continuing past individual model failures. You can close the tab and return to batch history. Keep the server running. Interrupted jobs do not resume automatically. Each started case links to a normal run and the private batch index lives in `runs/.batches`.
+
+## Detection as code
+
+Use **rules → download collection** to get every approved version as YAML with a `collection.json` manifest. Unpack into a private Git worktree and review the diff before committing. The archive includes selected rule values, technique IDs and run references, which may be sensitive. It excludes logs, analyst notes and model files. The app never publishes your rules.
+
+```sh
+.venv/bin/python -m adv_detection.collection /path/to/unpacked-collection --runs runs
+```
+
+Each entry names a `<name>-v<version>.yml` and up to ten local run IDs. The check fails on newly missed attacks or new false positives by event ID on either split. It needs the referenced private run folders. For portable CI, replace private references with `"examples": ["orchard-vault"]` or matching example directory names. These cases require zero misses and false positives on both splits. Every rule file must be listed exactly once. Exit codes are 0 for pass, 1 for regressions and 2 for invalid checks.
+
+The [tracked collection](rules/collection.json) is checked by `./verify.sh` and GitHub Actions. Keep fresh data for independent validation after regression testing.
